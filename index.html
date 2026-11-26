@@ -545,6 +545,15 @@
     let activePieceId = null;
     let isFocusMode = false;
 
+    function escapeHtml(text) {
+      return (text || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
     function getSharedPieceParams() {
       const params = new URLSearchParams(window.location.search);
       const pieceId = params.get('piece');
