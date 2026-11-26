@@ -33,6 +33,24 @@
       overflow-x: hidden;
     }
 
+    /* --- מצב קריאה ממוקד לקישור בודד --- */
+    body.focus-mode .menu-toggle-btn,
+    body.focus-mode .sidebar-drawer,
+    body.focus-mode .drawer-overlay,
+    body.focus-mode .container {
+      display: none !important;
+    }
+
+    body.focus-mode .modal-overlay {
+      background: transparent;
+      backdrop-filter: none;
+    }
+
+    body.focus-mode .modal-content {
+      box-shadow: 0 20px 50px rgba(71, 93, 113, 0.14);
+      border: 1px solid var(--card-border);
+    }
+
     /* --- רקע דינאמי חי (Blobs) --- */
     .ambient-bg {
       position: fixed;
@@ -353,7 +371,47 @@
     }
     .close-btn:hover { background: rgba(0,0,0,0.1); transform: rotate(90deg); }
 
-    .modal-header-actions { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+    .modal-header-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 15px;
+      padding-left: 44px;
+      flex-wrap: wrap;
+    }
+
+    .modal-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .share-temp-btn {
+      background: rgba(71, 93, 113, 0.08);
+      border: 1px solid rgba(71, 93, 113, 0.2);
+      color: var(--primary);
+      padding: 5px 12px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .share-temp-btn:hover {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .share-feedback {
+      font-size: 0.82rem;
+      color: var(--primary);
+      min-height: 20px;
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+
     .font-sizer { display: flex; gap: 6px; background: rgba(0,0,0,0.05); padding: 4px; border-radius: 8px; }
     .font-btn {
       background: transparent; border: none; padding: 2px 8px; font-size: 0.85rem; font-weight: 600;
@@ -366,7 +424,6 @@
       color: var(--primary);
       font-weight: 600;
       display: inline-block;
-      margin-bottom: 10px;
     }
 
     .modal-title {
@@ -384,6 +441,13 @@
       color: #2b2b2b;
       white-space: pre-wrap;
       transition: font-size 0.2s ease;
+    }
+
+    .expired-notice {
+      text-align: center;
+      padding: 36px 20px;
+      color: var(--text-muted);
+      font-size: 1.05rem;
     }
 
     .loading { text-align: center; color: var(--text-muted); font-size: 1.1rem; margin-top: 60px; grid-column: 1 / -1; }
@@ -440,13 +504,17 @@
   <div class="modal-overlay" id="modal-overlay">
     <div class="modal-content">
       <button class="close-btn" id="close-modal">&times;</button>
-      <div class="modal-header-actions">
+      <div class="modal-header-actions" id="modal-header-actions">
         <span class="modal-cat" id="modal-cat"></span>
-        <div class="font-sizer">
-          <button class="font-btn" onclick="changeFontSize(1)" title="הגדל טקסט">A+</button>
-          <button class="font-btn" onclick="changeFontSize(-1)" title="הקטן טקסט">A-</button>
+        <div class="modal-controls" id="modal-controls">
+          <button class="share-temp-btn" id="share-temp-btn" type="button" onclick="copyTempLink()">קישור ל-12 שעות</button>
+          <div class="font-sizer">
+            <button class="font-btn" onclick="changeFontSize(1)" title="הגדל טקסט">A+</button>
+            <button class="font-btn" onclick="changeFontSize(-1)" title="הקטן טקסט">A-</button>
+          </div>
         </div>
       </div>
+      <div class="share-feedback" id="share-feedback"></div>
       <h2 class="modal-title" id="modal-title"></h2>
       <div class="modal-body" id="modal-body"></div>
     </div>
@@ -468,13 +536,55 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
+    const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
+
     let allPieces = [];
     let currentCategory = 'all';
     let currentSearchQuery = '';
     let currentModalFontSize = 1.25;
+    let activePieceId = null;
+    let isFocusMode = false;
+
+    function getSharedPieceParams() {
+      const params = new URLSearchParams(window.location.search);
+      const pieceId = params.get('piece');
+      const expRaw = params.get('exp');
+      if (!pieceId || !expRaw) return null;
+
+      const exp = Number(expRaw);
+      if (!Number.isFinite(exp)) return null;
+
+      return { pieceId, exp };
+    }
+
+    function showExpiredNotice() {
+      isFocusMode = true;
+      document.body.classList.add('focus-mode');
+      activePieceId = null;
+
+      document.getElementById('modal-cat').textContent = '';
+      document.getElementById('modal-controls').style.display = 'none';
+      document.getElementById('share-feedback').textContent = '';
+      document.getElementById('modal-title').textContent = '';
+      document.getElementById('modal-body').innerHTML = `
+        <div class="expired-notice">
+          הקישור הזמני לקטע זה פג תוקף.
+        </div>
+      `;
+      document.getElementById('modal-overlay').classList.add('active');
+    }
 
     async function loadLiteraryPieces() {
       const container = document.getElementById('poetry-container');
+      const sharedParams = getSharedPieceParams();
+
+      if (sharedParams && Date.now() > sharedParams.exp) {
+        container.innerHTML = '';
+        showExpiredNotice();
+        setupGlobalKeyboardEvents();
+        return;
+      }
+
       try {
         const q = query(collection(db, "notes"), where("isPublic", "==", true));
         const querySnapshot = await getDocs(q);
@@ -488,6 +598,20 @@
         });
 
         allPieces.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+        if (sharedParams) {
+          const found = allPieces.find(p => p.id === sharedParams.pieceId);
+          if (found) {
+            openModal(found.id, { focus: true });
+            setupGlobalKeyboardEvents();
+            return;
+          } else {
+            container.innerHTML = '';
+            showExpiredNotice();
+            setupGlobalKeyboardEvents();
+            return;
+          }
+        }
 
         if (allPieces.length === 0) {
           container.innerHTML = `<div class="loading">עדיין אין יצירות להצגה.</div>`;
@@ -538,11 +662,12 @@
     function setupGlobalKeyboardEvents() {
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-          if (document.getElementById('sidebar-drawer').classList.contains('active')) {
+          const drawer = document.getElementById('sidebar-drawer');
+          if (drawer && drawer.classList.contains('active') && window.closeDrawer) {
             window.closeDrawer();
           }
           if (document.getElementById('modal-overlay').classList.contains('active')) {
-            document.getElementById('modal-overlay').classList.remove('active');
+            closeModal();
           }
         }
       });
@@ -629,19 +754,67 @@
       }
     });
 
-    window.openModal = function(id) {
+    window.openModal = function(id, options = {}) {
       const piece = allPieces.find(p => p.id === id);
       if (!piece) return;
+
+      activePieceId = piece.id;
+      isFocusMode = Boolean(options.focus);
+      document.body.classList.toggle('focus-mode', isFocusMode);
 
       currentModalFontSize = 1.25;
       const bodyEl = document.getElementById('modal-body');
       bodyEl.style.fontSize = currentModalFontSize + 'rem';
       bodyEl.textContent = piece.text || '';
 
+      document.getElementById('modal-controls').style.display = isFocusMode ? 'none' : 'flex';
+      document.getElementById('share-feedback').textContent = '';
       document.getElementById('modal-title').textContent = piece.title || 'ללא כותרת';
       document.getElementById('modal-cat').textContent = piece.category || 'יצירה';
       document.getElementById('modal-overlay').classList.add('active');
     };
+
+    window.copyTempLink = async function() {
+      if (!activePieceId) return;
+
+      const exp = Date.now() + TWELVE_HOURS_MS;
+      const url = new URL(window.location.href);
+      url.searchParams.set('piece', activePieceId);
+      url.searchParams.set('exp', String(exp));
+
+      const shareUrl = url.toString();
+      const feedbackEl = document.getElementById('share-feedback');
+
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(shareUrl);
+        } else {
+          const tempInput = document.createElement('input');
+          tempInput.value = shareUrl;
+          document.body.appendChild(tempInput);
+          tempInput.select();
+          document.execCommand('copy');
+          document.body.removeChild(tempInput);
+        }
+        feedbackEl.textContent = 'הקישור הועתק — תקף ל-12 שעות';
+      } catch (err) {
+        console.error(err);
+        feedbackEl.textContent = 'לא ניתן להעתיק אוטומטית: ' + shareUrl;
+      }
+    };
+
+    function closeModal() {
+      document.getElementById('modal-overlay').classList.remove('active');
+      document.getElementById('share-feedback').textContent = '';
+
+      if (isFocusMode) {
+        isFocusMode = false;
+        document.body.classList.remove('focus-mode');
+        const cleanUrl = window.location.origin + window.location.pathname + window.location.hash;
+        window.history.replaceState({}, '', cleanUrl);
+        loadLiteraryPieces();
+      }
+    }
 
     window.changeFontSize = function(direction) {
       currentModalFontSize += direction * 0.12;
@@ -650,19 +823,13 @@
       document.getElementById('modal-body').style.fontSize = currentModalFontSize + 'rem';
     };
 
-    document.getElementById('close-modal').addEventListener('click', () => {
-      document.getElementById('modal-overlay').classList.remove('active');
-    });
+    document.getElementById('close-modal').addEventListener('click', closeModal);
 
     document.getElementById('modal-overlay').addEventListener('click', (e) => {
       if (e.target.id === 'modal-overlay') {
-        document.getElementById('modal-overlay').classList.remove('active');
+        closeModal();
       }
     });
-
-    function escapeHtml(text) {
-      return (text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
-    }
 
     loadLiteraryPieces();
   </script>
