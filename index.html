@@ -158,13 +158,13 @@
       background: transparent;
       border: none;
       border-radius: 10px;
-      padding: 8px 10px;
+      padding: 9px 10px;
       cursor: pointer;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      font-size: 0.88rem;
+      font-size: 0.9rem;
       font-weight: 600;
       color: var(--primary);
       transition: background 0.15s ease;
@@ -178,7 +178,7 @@
     .accordion-title-wrap {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
     }
 
     .accordion-chevron {
@@ -186,10 +186,11 @@
       opacity: 0.75;
       transition: transform 0.2s ease;
       display: inline-block;
+      transform: rotate(90deg);
     }
 
-    .accordion-group.collapsed .accordion-chevron {
-      transform: rotate(90deg);
+    .accordion-group.open .accordion-chevron {
+      transform: rotate(0deg);
     }
 
     .accordion-count {
@@ -199,12 +200,12 @@
     }
 
     .accordion-body {
-      display: block;
-      padding-top: 3px;
+      display: none;
+      padding-top: 4px;
     }
 
-    .accordion-group.collapsed .accordion-body {
-      display: none;
+    .accordion-group.open .accordion-body {
+      display: block;
     }
 
     .index-list {
@@ -359,7 +360,7 @@
       }
 
       .index-panel {
-        max-height: 260px;
+        max-height: 280px;
       }
 
       .reader-panel {
@@ -437,12 +438,12 @@
     let currentSearch = '';
     let selectedId = null;
     let fontSizeRem = 1.25;
-    const collapsedGroups = new Set();
+    const expandedGroups = new Set(); // ברירת מחדל: כל הקבוצות סגורות
 
-    // מזהה שורה בפורמט #שם תת הקטגוריה (בעיקר בסוף הקטע) ומנקה אותה מהטקסט
+    // מזהה שורה בפורמט #שם תת הקטגוריה (שמכילה לפחות אות אחת, כדי לא לתפוס סתם #1 / #2)
     function extractSubcategoryAndCleanText(rawText) {
       const text = rawText || '';
-      const subcatLineRegex = /(?:^|\r?\n)[ \t]*#([^\n\r#]+?)[ \t]*(?=\r?\n|$)/;
+      const subcatLineRegex = /(?:^|\r?\n)[ \t]*#([^\n\r#]*[א-תA-Za-z][^\n\r#]*?)[ \t]*(?=\r?\n|$)/;
       const match = text.match(subcatLineRegex);
 
       if (!match) {
@@ -451,8 +452,8 @@
 
       const subcategory = match[1].trim() || DEFAULT_SUBCAT;
       const cleanText = text
-        .replace(/(?:\r?\n)*[ \t]*#([^\n\r#]+?)[ \t]*(?:\r?\n)*$/g, '')
-        .replace(/^[ \t]*#([^\n\r#]+?)[ \t]*(?:\r?\n)+/g, '')
+        .replace(/(?:\r?\n)*[ \t]*#([^\n\r#]*[א-תA-Za-z][^\n\r#]*?)[ \t]*(?:\r?\n)*$/g, '')
+        .replace(/^[ \t]*#([^\n\r#]*[א-תA-Za-z][^\n\r#]*?)[ \t]*(?:\r?\n)+/g, '')
         .replace(subcatLineRegex, '')
         .replace(/\n{3,}/g, '\n\n')
         .trim();
@@ -565,10 +566,11 @@
 
       groups.forEach(group => {
         const groupKey = `${currentCategory}::${group.subcat}`;
-        const isCollapsed = hasSubcats && collapsedGroups.has(groupKey);
+        // פתוח רק אם המשתמש פתח ידנית, או אם אין תתי-קטגוריות בכלל, או אם יש חיפוש פעיל
+        const isOpen = !hasSubcats || Boolean(currentSearch) || expandedGroups.has(groupKey);
 
         const groupWrap = document.createElement('div');
-        groupWrap.className = 'accordion-group' + (isCollapsed ? ' collapsed' : '');
+        groupWrap.className = 'accordion-group' + (isOpen ? ' open' : '');
 
         if (hasSubcats) {
           const trigger = document.createElement('button');
@@ -596,10 +598,10 @@
           trigger.appendChild(countSpan);
 
           trigger.addEventListener('click', () => {
-            if (collapsedGroups.has(groupKey)) {
-              collapsedGroups.delete(groupKey);
+            if (expandedGroups.has(groupKey)) {
+              expandedGroups.delete(groupKey);
             } else {
-              collapsedGroups.add(groupKey);
+              expandedGroups.add(groupKey);
             }
             renderIndexAndReader();
           });
@@ -703,7 +705,7 @@
       if (nextIdx >= 0 && nextIdx < orderedPieces.length) {
         const target = orderedPieces[nextIdx];
         const groupKey = `${currentCategory}::${target._subcat || DEFAULT_SUBCAT}`;
-        collapsedGroups.delete(groupKey);
+        expandedGroups.add(groupKey);
         selectedId = target.id;
         renderIndexAndReader();
       }
