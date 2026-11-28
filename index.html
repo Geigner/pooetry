@@ -124,7 +124,7 @@
       font-weight: 600;
     }
 
-    /* --- תצוגת ספר מפוצלת: רשימה בצד + דף קריאה --- */
+    /* --- תצוגת ספר מפוצלת: תוכן עניינים + דף קריאה --- */
     .book-layout {
       display: grid;
       grid-template-columns: 310px 1fr;
@@ -141,11 +141,32 @@
       overflow-y: auto;
     }
 
+    .toc-group {
+      margin-bottom: 14px;
+    }
+
+    .toc-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .toc-group-header {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--primary);
+      padding: 4px 10px 6px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      letter-spacing: 0.3px;
+    }
+
     .index-list {
       list-style: none;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
     }
 
     .index-item-btn {
@@ -154,11 +175,12 @@
       background: transparent;
       border: none;
       border-radius: 10px;
-      padding: 10px 12px;
+      padding: 9px 12px;
       cursor: pointer;
       display: flex;
-      flex-direction: column;
-      gap: 2px;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
       transition: background 0.18s ease;
     }
 
@@ -173,14 +195,15 @@
 
     .index-item-title {
       font-family: 'Frank Ruhl Libre', serif;
-      font-size: 1.05rem;
+      font-size: 1.03rem;
       font-weight: 700;
       line-height: 1.3;
     }
 
-    .index-item-meta {
-      font-size: 0.78rem;
-      opacity: 0.72;
+    .index-item-num {
+      font-size: 0.75rem;
+      opacity: 0.55;
+      flex-shrink: 0;
     }
 
     .reader-panel {
@@ -202,6 +225,13 @@
       border-bottom: 1px solid var(--border);
     }
 
+    .reader-meta-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     .reader-cat {
       font-size: 0.85rem;
       font-weight: 600;
@@ -209,6 +239,12 @@
       background: var(--soft-highlight);
       padding: 4px 12px;
       border-radius: 999px;
+    }
+
+    .reader-position {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      padding: 3px 8px;
     }
 
     .reader-actions {
@@ -277,7 +313,7 @@
       }
 
       .index-panel {
-        max-height: 240px;
+        max-height: 260px;
       }
 
       .reader-panel {
@@ -305,18 +341,19 @@
     </nav>
 
     <div class="book-layout" id="book-layout">
-      <aside class="index-panel">
-        <ul class="index-list" id="index-list">
-          <li class="status-msg">טוען...</li>
-        </ul>
+      <aside class="index-panel" id="index-panel">
+        <div class="status-msg">טוען...</div>
       </aside>
 
       <main class="reader-panel" id="reader-panel">
         <div class="reader-topbar">
-          <span class="reader-cat" id="reader-cat">יצירה</span>
+          <div class="reader-meta-group">
+            <span class="reader-cat" id="reader-cat">יצירה</span>
+            <span class="reader-position" id="reader-position"></span>
+          </div>
           <div class="reader-actions">
-            <button class="action-btn" id="prev-btn" type="button">הקודם</button>
-            <button class="action-btn" id="next-btn" type="button">הבא</button>
+            <button class="action-btn" id="prev-btn" type="button" title="הקודם (חץ למעלה)">הקודם</button>
+            <button class="action-btn" id="next-btn" type="button" title="הבא (חץ למטה)">הבא</button>
             <button class="action-btn" id="font-up-btn" type="button" title="הגדל טקסט">A+</button>
             <button class="action-btn" id="font-down-btn" type="button" title="הקטן טקסט">A-</button>
             <button class="action-btn" id="share-btn" type="button">קישור ל-12 שעות</button>
@@ -347,12 +384,49 @@
 
     const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
 
+    // ============================================================
+    // הגדרת נושאים / פרקים בתוכן העניינים (ללא שינוי ב-Firebase)
+    // ============================================================
+    // 1. סדר הופעת הפרקים בתוכן העניינים:
+    const TOPIC_ORDER = [
+      // דוגמה: "אהבה", "שקט", "לילה"
+    ];
+
+    // 2. שיוך כותרת מדויקת של קטע לנושא:
+    const TOPIC_MAP = {
+      // דוגמה:
+      // "שם השיר הראשון": "אהבה",
+      // "שם השיר השני": "לילה"
+    };
+
+    const DEFAULT_TOPIC = "כללי";
+
     let allPieces = [];
-    let filteredPieces = [];
+    let orderedPieces = []; // הרשימה כפי שהיא מסודרת בפועל בתוכן העניינים (לניווט רציף)
     let currentCategory = 'all';
     let currentSearch = '';
     let selectedId = null;
     let fontSizeRem = 1.25;
+
+    function extractTopicAndCleanText(piece) {
+      const rawText = piece.text || '';
+      const title = (piece.title || '').trim();
+
+      // תמיכה אופציונלית בתגית "#נושא: שם הנושא" בתוך הטקסט (שמוסתרת מהקריאה)
+      const tagRegex = /^\s*#נושא:\s*(.+?)\s*$/m;
+      const match = rawText.match(tagRegex);
+      if (match) {
+        const cleanText = rawText.replace(tagRegex, '').replace(/^\n+|\n+$/g, '');
+        return { topic: match[1].trim(), cleanText };
+      }
+
+      // בדיקה במפת הנושאים לפי כותרת
+      if (TOPIC_MAP[title]) {
+        return { topic: TOPIC_MAP[title], cleanText: rawText };
+      }
+
+      return { topic: DEFAULT_TOPIC, cleanText: rawText };
+    }
 
     function getSharedPieceParams() {
       const params = new URLSearchParams(window.location.search);
@@ -368,6 +442,7 @@
       const titleEl = document.getElementById('reader-title');
       const bodyEl = document.getElementById('reader-body');
       const catEl = document.getElementById('reader-cat');
+      const posEl = document.getElementById('reader-position');
       const prevBtn = document.getElementById('prev-btn');
       const nextBtn = document.getElementById('next-btn');
 
@@ -376,6 +451,7 @@
       if (!piece) {
         selectedId = null;
         catEl.textContent = '';
+        posEl.textContent = '';
         titleEl.textContent = 'אין קטעים להצגה';
         bodyEl.textContent = 'נסה לשנות קטגוריה או מילת חיפוש.';
         prevBtn.disabled = true;
@@ -384,70 +460,137 @@
       }
 
       selectedId = piece.id;
-      catEl.textContent = piece.category || 'יצירה';
+      const idx = orderedPieces.findIndex(p => p.id === piece.id);
+
+      catEl.textContent = piece._topic && piece._topic !== DEFAULT_TOPIC
+        ? `${piece.category || 'יצירה'} · ${piece._topic}`
+        : (piece.category || 'יצירה');
+
+      posEl.textContent = idx !== -1 ? `${idx + 1} מתוך ${orderedPieces.length}` : '';
       titleEl.textContent = piece.title || 'ללא כותרת';
-      bodyEl.textContent = piece.text || '';
+      bodyEl.textContent = piece._cleanText;
       bodyEl.style.fontSize = fontSizeRem + 'rem';
 
-      const idx = filteredPieces.findIndex(p => p.id === piece.id);
       prevBtn.disabled = idx <= 0;
-      nextBtn.disabled = idx === -1 || idx >= filteredPieces.length - 1;
+      nextBtn.disabled = idx === -1 || idx >= orderedPieces.length - 1;
+    }
+
+    function groupPiecesByTopic(pieces) {
+      const groupsMap = new Map();
+
+      pieces.forEach(p => {
+        const topic = p._topic || DEFAULT_TOPIC;
+        if (!groupsMap.has(topic)) groupsMap.set(topic, []);
+        groupsMap.get(topic).push(p);
+      });
+
+      const orderedTopics = [];
+      TOPIC_ORDER.forEach(t => {
+        if (groupsMap.has(t)) orderedTopics.push(t);
+      });
+      groupsMap.forEach((_, t) => {
+        if (t !== DEFAULT_TOPIC && !orderedTopics.includes(t)) {
+          orderedTopics.push(t);
+        }
+      });
+      if (groupsMap.has(DEFAULT_TOPIC)) {
+        orderedTopics.push(DEFAULT_TOPIC);
+      }
+
+      return orderedTopics.map(topic => ({
+        topic,
+        items: groupsMap.get(topic)
+      }));
     }
 
     function renderIndexAndReader() {
-      const listEl = document.getElementById('index-list');
+      const panelEl = document.getElementById('index-panel');
 
-      filteredPieces = allPieces.filter(p => {
+      const filtered = allPieces.filter(p => {
         const matchCat = currentCategory === 'all' || (p.category || 'יצירה') === currentCategory;
         const q = currentSearch.toLowerCase();
         const matchSearch = !q ||
           (p.title || '').toLowerCase().includes(q) ||
-          (p.text || '').toLowerCase().includes(q);
+          (p._cleanText || '').toLowerCase().includes(q) ||
+          (p._topic || '').toLowerCase().includes(q);
         return matchCat && matchSearch;
       });
 
-      listEl.innerHTML = '';
+      panelEl.innerHTML = '';
 
-      if (filteredPieces.length === 0) {
-        listEl.innerHTML = `<li class="status-msg">לא נמצאו קטעים.</li>`;
+      if (filtered.length === 0) {
+        orderedPieces = [];
+        panelEl.innerHTML = `<div class="status-msg">לא נמצאו קטעים.</div>`;
         renderReader(null);
         return;
       }
 
-      if (!filteredPieces.some(p => p.id === selectedId)) {
-        selectedId = filteredPieces[0].id;
+      const groups = groupPiecesByTopic(filtered);
+      const hasMultipleTopics = groups.length > 1 || (groups.length === 1 && groups[0].topic !== DEFAULT_TOPIC);
+
+      orderedPieces = groups.flatMap(g => g.items);
+
+      if (!orderedPieces.some(p => p.id === selectedId)) {
+        selectedId = orderedPieces[0].id;
       }
 
-      filteredPieces.forEach(piece => {
-        const li = document.createElement('li');
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'index-item-btn' + (piece.id === selectedId ? ' active' : '');
+      let globalCounter = 0;
 
-        const titleSpan = document.createElement('span');
-        titleSpan.className = 'index-item-title';
-        titleSpan.textContent = piece.title || 'ללא כותרת';
+      groups.forEach(group => {
+        const groupWrap = document.createElement('div');
+        groupWrap.className = 'toc-group';
 
-        const metaSpan = document.createElement('span');
-        metaSpan.className = 'index-item-meta';
-        metaSpan.textContent = piece.category || 'יצירה';
+        if (hasMultipleTopics) {
+          const header = document.createElement('div');
+          header.className = 'toc-group-header';
+          header.innerHTML = `<span>${group.topic}</span><span>${group.items.length}</span>`;
+          groupWrap.appendChild(header);
+        }
 
-        btn.appendChild(titleSpan);
-        btn.appendChild(metaSpan);
+        const ul = document.createElement('ul');
+        ul.className = 'index-list';
 
-        btn.addEventListener('click', () => {
-          selectedId = piece.id;
-          renderIndexAndReader();
-          if (window.innerWidth <= 820) {
-            document.getElementById('reader-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }
+        group.items.forEach(piece => {
+          globalCounter += 1;
+          const li = document.createElement('li');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.id = piece.id;
+          btn.className = 'index-item-btn' + (piece.id === selectedId ? ' active' : '');
+
+          const titleSpan = document.createElement('span');
+          titleSpan.className = 'index-item-title';
+          titleSpan.textContent = piece.title || 'ללא כותרת';
+
+          const numSpan = document.createElement('span');
+          numSpan.className = 'index-item-num';
+          numSpan.textContent = globalCounter;
+
+          btn.appendChild(titleSpan);
+          btn.appendChild(numSpan);
+
+          btn.addEventListener('click', () => {
+            selectedId = piece.id;
+            renderIndexAndReader();
+            if (window.innerWidth <= 820) {
+              document.getElementById('reader-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          });
+
+          li.appendChild(btn);
+          ul.appendChild(li);
         });
 
-        li.appendChild(btn);
-        listEl.appendChild(li);
+        groupWrap.appendChild(ul);
+        panelEl.appendChild(groupWrap);
       });
 
-      const currentPiece = filteredPieces.find(p => p.id === selectedId) || filteredPieces[0];
+      const activeBtn = panelEl.querySelector('.index-item-btn.active');
+      if (activeBtn) {
+        activeBtn.scrollIntoView({ block: 'nearest' });
+      }
+
+      const currentPiece = orderedPieces.find(p => p.id === selectedId) || orderedPieces[0];
       renderReader(currentPiece);
     }
 
@@ -485,11 +628,11 @@
     }
 
     function stepPiece(delta) {
-      const idx = filteredPieces.findIndex(p => p.id === selectedId);
+      const idx = orderedPieces.findIndex(p => p.id === selectedId);
       if (idx === -1) return;
       const nextIdx = idx + delta;
-      if (nextIdx >= 0 && nextIdx < filteredPieces.length) {
-        selectedId = filteredPieces[nextIdx].id;
+      if (nextIdx >= 0 && nextIdx < orderedPieces.length) {
+        selectedId = orderedPieces[nextIdx].id;
         renderIndexAndReader();
       }
     }
@@ -516,8 +659,9 @@
         renderReader({
           id: null,
           category: '',
+          _topic: '',
           title: 'הקישור פג תוקף',
-          text: 'הקישור הזמני לקטע זה אינו תקף עוד.'
+          _cleanText: 'הקישור הזמני לקטע זה אינו תקף עוד.'
         });
         document.getElementById('prev-btn').disabled = true;
         document.getElementById('next-btn').disabled = true;
@@ -532,7 +676,13 @@
         snap.forEach(docSnap => {
           const data = docSnap.data();
           if (!data.archived) {
-            allPieces.push({ id: docSnap.id, ...data });
+            const { topic, cleanText } = extractTopicAndCleanText(data);
+            allPieces.push({
+              id: docSnap.id,
+              ...data,
+              _topic: topic,
+              _cleanText: cleanText
+            });
           }
         });
 
@@ -546,7 +696,7 @@
         renderIndexAndReader();
       } catch (err) {
         console.error(err);
-        document.getElementById('index-list').innerHTML = `<li class="status-msg">שגיאה בטעינת הנתונים.</li>`;
+        document.getElementById('index-panel').innerHTML = `<div class="status-msg">שגיאה בטעינת הנתונים.</div>`;
       }
     }
 
@@ -567,6 +717,20 @@
     document.getElementById('font-down-btn').addEventListener('click', () => {
       fontSizeRem = Math.max(0.95, Number((fontSizeRem - 0.12).toFixed(2)));
       document.getElementById('reader-body').style.fontSize = fontSizeRem + 'rem';
+    });
+
+    // ניווט מקלדת בחיצים למעלה / למטה
+    document.addEventListener('keydown', (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        stepPiece(1);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        stepPiece(-1);
+      }
     });
 
     init();
