@@ -400,17 +400,16 @@
 
     let allPieces = [];
     let currentPieces = [];
-    // filterMode: { type: 'cat', value: 'all' | 'שירים' | ... } או { type: 'subcat', value: 'שם התת קטגוריה' }
     let filterMode = { type: 'cat', value: 'all' };
     let currentSearch = '';
     let selectedId = null;
     let fontSizeRem = 1.25;
 
-    // מזהה תגית #שם תת קטגוריה ומנקה אותה מהטקסט המוצג
+    // מזהה שורת #תת-קטגוריה ומנקה אותה מהטקסט המוצג
     function extractSubcategoryAndCleanText(rawText) {
       const text = rawText || '';
-      const subcatLineRegex = /(?:^|\r?\n)[ \t]*#([^\n\r#]*[א-תA-Za-z][^\n\r#]*?)[ \t]*(?=\r?\n|$)/;
-      const match = text.match(subcatLineRegex);
+      const tagLineRegex = /(?:^|\r?\n)[ \t]*#([^\n\r#]+?)[ \t]*(?=\r?\n|$)/;
+      const match = text.match(tagLineRegex);
 
       if (!match) {
         return { subcategory: null, cleanText: text };
@@ -418,9 +417,9 @@
 
       const subcategory = match[1].trim() || null;
       const cleanText = text
-        .replace(/(?:\r?\n)*[ \t]*#([^\n\r#]*[א-תA-Za-z][^\n\r#]*?)[ \t]*(?:\r?\n)*$/g, '')
-        .replace(/^[ \t]*#([^\n\r#]*[א-תA-Za-z][^\n\r#]*?)[ \t]*(?:\r?\n)+/g, '')
-        .replace(subcatLineRegex, '')
+        .replace(/(?:\r?\n)*[ \t]*#[^\n\r#]+?[ \t]*(?:\r?\n)*$/g, '')
+        .replace(/^[ \t]*#[^\n\r#]+?[ \t]*(?:\r?\n)+/g, '')
+        .replace(tagLineRegex, '')
         .replace(/\n{3,}/g, '\n\n')
         .trim();
 
