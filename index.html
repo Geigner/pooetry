@@ -94,8 +94,10 @@
       border-color: var(--primary);
     }
 
-    .cat-tabs {
+    /* --- שורת סינון: קטגוריות ראשיות + תתי קטגוריות --- */
+    .filter-bar {
       display: flex;
+      align-items: center;
       gap: 8px;
       flex-wrap: wrap;
       margin-bottom: 24px;
@@ -124,7 +126,39 @@
       font-weight: 600;
     }
 
-    /* --- תצוגת ספר מפוצלת: אקורדיון תתי קטגוריות + דף קריאה --- */
+    .filter-divider {
+      width: 1px;
+      height: 20px;
+      background: var(--border);
+      margin: 0 4px;
+    }
+
+    .subcat-tab {
+      background: var(--paper);
+      border: 1px dashed #c8c0b4;
+      color: var(--primary);
+      padding: 5px 13px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .subcat-tab:hover {
+      border-style: solid;
+      border-color: var(--primary);
+      background: var(--soft-highlight);
+    }
+
+    .subcat-tab.active {
+      background: var(--primary);
+      border-style: solid;
+      border-color: var(--primary);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    /* --- תצוגת ספר מפוצלת: אינדקס + דף קריאה --- */
     .book-layout {
       display: grid;
       grid-template-columns: 310px 1fr;
@@ -141,78 +175,11 @@
       overflow-y: auto;
     }
 
-    .accordion-group {
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 6px;
-      margin-bottom: 6px;
-    }
-
-    .accordion-group:last-child {
-      border-bottom: none;
-      margin-bottom: 0;
-      padding-bottom: 0;
-    }
-
-    .accordion-trigger {
-      width: 100%;
-      background: transparent;
-      border: none;
-      border-radius: 10px;
-      padding: 9px 10px;
-      cursor: pointer;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      color: var(--primary);
-      transition: background 0.15s ease;
-      text-align: right;
-    }
-
-    .accordion-trigger:hover {
-      background: var(--soft-highlight);
-    }
-
-    .accordion-title-wrap {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-    }
-
-    .accordion-chevron {
-      font-size: 0.72rem;
-      opacity: 0.75;
-      transition: transform 0.2s ease;
-      display: inline-block;
-      transform: rotate(90deg);
-    }
-
-    .accordion-group.open .accordion-chevron {
-      transform: rotate(0deg);
-    }
-
-    .accordion-count {
-      font-size: 0.76rem;
-      color: var(--text-muted);
-      font-weight: 400;
-    }
-
-    .accordion-body {
-      display: none;
-      padding-top: 4px;
-    }
-
-    .accordion-group.open .accordion-body {
-      display: block;
-    }
-
     .index-list {
       list-style: none;
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 3px;
     }
 
     .index-item-btn {
@@ -221,7 +188,7 @@
       background: transparent;
       border: none;
       border-radius: 10px;
-      padding: 8px 12px;
+      padding: 9px 12px;
       cursor: pointer;
       display: flex;
       justify-content: space-between;
@@ -360,7 +327,7 @@
       }
 
       .index-panel {
-        max-height: 280px;
+        max-height: 260px;
       }
 
       .reader-panel {
@@ -376,15 +343,15 @@
     <header>
       <div class="brand">
         <h1>מילים</h1>
-        <p>אינדקס קריאה לפי קטגוריה ותת-קטגוריה</p>
+        <p>אינדקס קריאה לפי קטגוריה</p>
       </div>
       <div class="top-controls">
         <input type="text" id="search-input" class="search-box" placeholder="חיפוש בכותרת או בטקסט...">
       </div>
     </header>
 
-    <nav class="cat-tabs" id="cat-tabs">
-      <button class="cat-tab active" data-cat="all">הכל</button>
+    <nav class="filter-bar" id="filter-bar">
+      <button class="cat-tab active" data-filter-type="cat" data-val="all">הכל</button>
     </nav>
 
     <div class="book-layout" id="book-layout">
@@ -430,27 +397,26 @@
     const db = getFirestore(app);
 
     const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
-    const DEFAULT_SUBCAT = "כללי";
 
     let allPieces = [];
-    let orderedPieces = [];
-    let currentCategory = 'all';
+    let currentPieces = [];
+    // filterMode: { type: 'cat', value: 'all' | 'שירים' | ... } או { type: 'subcat', value: 'שם התת קטגוריה' }
+    let filterMode = { type: 'cat', value: 'all' };
     let currentSearch = '';
     let selectedId = null;
     let fontSizeRem = 1.25;
-    const expandedGroups = new Set(); // ברירת מחדל: כל הקבוצות סגורות
 
-    // מזהה שורה בפורמט #שם תת הקטגוריה (שמכילה לפחות אות אחת, כדי לא לתפוס סתם #1 / #2)
+    // מזהה תגית #שם תת קטגוריה ומנקה אותה מהטקסט המוצג
     function extractSubcategoryAndCleanText(rawText) {
       const text = rawText || '';
       const subcatLineRegex = /(?:^|\r?\n)[ \t]*#([^\n\r#]*[א-תA-Za-z][^\n\r#]*?)[ \t]*(?=\r?\n|$)/;
       const match = text.match(subcatLineRegex);
 
       if (!match) {
-        return { subcategory: DEFAULT_SUBCAT, cleanText: text };
+        return { subcategory: null, cleanText: text };
       }
 
-      const subcategory = match[1].trim() || DEFAULT_SUBCAT;
+      const subcategory = match[1].trim() || null;
       const cleanText = text
         .replace(/(?:\r?\n)*[ \t]*#([^\n\r#]*[א-תA-Za-z][^\n\r#]*?)[ \t]*(?:\r?\n)*$/g, '')
         .replace(/^[ \t]*#([^\n\r#]*[א-תA-Za-z][^\n\r#]*?)[ \t]*(?:\r?\n)+/g, '')
@@ -486,227 +452,166 @@
         catEl.textContent = '';
         posEl.textContent = '';
         titleEl.textContent = 'אין קטעים להצגה';
-        bodyEl.textContent = 'נסה לשנות קטגוריה או מילת חיפוש.';
+        bodyEl.textContent = 'נסה לשנות סינון או מילת חיפוש.';
         prevBtn.disabled = true;
         nextBtn.disabled = true;
         return;
       }
 
       selectedId = piece.id;
-      const idx = orderedPieces.findIndex(p => p.id === piece.id);
+      const idx = currentPieces.findIndex(p => p.id === piece.id);
 
-      catEl.textContent = piece._subcat && piece._subcat !== DEFAULT_SUBCAT
+      catEl.textContent = piece._subcat
         ? `${piece.category || 'יצירה'} · ${piece._subcat}`
         : (piece.category || 'יצירה');
 
-      posEl.textContent = idx !== -1 ? `${idx + 1} מתוך ${orderedPieces.length}` : '';
+      posEl.textContent = idx !== -1 ? `${idx + 1} מתוך ${currentPieces.length}` : '';
       titleEl.textContent = piece.title || 'ללא כותרת';
       bodyEl.textContent = piece._cleanText;
       bodyEl.style.fontSize = fontSizeRem + 'rem';
 
       prevBtn.disabled = idx <= 0;
-      nextBtn.disabled = idx === -1 || idx >= orderedPieces.length - 1;
-    }
-
-    function groupPiecesBySubcat(pieces) {
-      const map = new Map();
-
-      pieces.forEach(p => {
-        const sub = p._subcat || DEFAULT_SUBCAT;
-        if (!map.has(sub)) map.set(sub, []);
-        map.get(sub).push(p);
-      });
-
-      const subcats = [];
-      map.forEach((_, sub) => {
-        if (sub !== DEFAULT_SUBCAT) subcats.push(sub);
-      });
-      if (map.has(DEFAULT_SUBCAT)) {
-        subcats.push(DEFAULT_SUBCAT);
-      }
-
-      return subcats.map(sub => ({
-        subcat: sub,
-        items: map.get(sub)
-      }));
+      nextBtn.disabled = idx === -1 || idx >= currentPieces.length - 1;
     }
 
     function renderIndexAndReader() {
-      const panelEl = document.getElementById('index-panel');
+      const listEl = document.getElementById('index-panel');
 
-      const filtered = allPieces.filter(p => {
-        const matchCat = currentCategory === 'all' || (p.category || 'יצירה') === currentCategory;
+      currentPieces = allPieces.filter(p => {
+        const matchFilter =
+          (filterMode.type === 'cat' && (filterMode.value === 'all' || (p.category || 'יצירה') === filterMode.value)) ||
+          (filterMode.type === 'subcat' && p._subcat === filterMode.value);
+
         const q = currentSearch.toLowerCase();
         const matchSearch = !q ||
           (p.title || '').toLowerCase().includes(q) ||
           (p._cleanText || '').toLowerCase().includes(q) ||
           (p._subcat || '').toLowerCase().includes(q);
-        return matchCat && matchSearch;
+
+        return matchFilter && matchSearch;
       });
 
-      panelEl.innerHTML = '';
+      listEl.innerHTML = '';
 
-      if (filtered.length === 0) {
-        orderedPieces = [];
-        panelEl.innerHTML = `<div class="status-msg">לא נמצאו קטעים.</div>`;
+      if (currentPieces.length === 0) {
+        listEl.innerHTML = `<div class="status-msg">לא נמצאו קטעים.</div>`;
         renderReader(null);
         return;
       }
 
-      const groups = groupPiecesBySubcat(filtered);
-      const hasSubcats = groups.some(g => g.subcat !== DEFAULT_SUBCAT);
-
-      orderedPieces = groups.flatMap(g => g.items);
-
-      if (!orderedPieces.some(p => p.id === selectedId)) {
-        selectedId = orderedPieces[0].id;
+      if (!currentPieces.some(p => p.id === selectedId)) {
+        selectedId = currentPieces[0].id;
       }
 
-      let globalCounter = 0;
+      const ul = document.createElement('ul');
+      ul.className = 'index-list';
 
-      groups.forEach(group => {
-        const groupKey = `${currentCategory}::${group.subcat}`;
-        // פתוח רק אם המשתמש פתח ידנית, או אם אין תתי-קטגוריות בכלל, או אם יש חיפוש פעיל
-        const isOpen = !hasSubcats || Boolean(currentSearch) || expandedGroups.has(groupKey);
+      currentPieces.forEach((piece, index) => {
+        const li = document.createElement('li');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.id = piece.id;
+        btn.className = 'index-item-btn' + (piece.id === selectedId ? ' active' : '');
 
-        const groupWrap = document.createElement('div');
-        groupWrap.className = 'accordion-group' + (isOpen ? ' open' : '');
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'index-item-title';
+        titleSpan.textContent = piece.title || 'ללא כותרת';
 
-        if (hasSubcats) {
-          const trigger = document.createElement('button');
-          trigger.type = 'button';
-          trigger.className = 'accordion-trigger';
+        const numSpan = document.createElement('span');
+        numSpan.className = 'index-item-num';
+        numSpan.textContent = index + 1;
 
-          const titleWrap = document.createElement('span');
-          titleWrap.className = 'accordion-title-wrap';
+        btn.appendChild(titleSpan);
+        btn.appendChild(numSpan);
 
-          const chevron = document.createElement('span');
-          chevron.className = 'accordion-chevron';
-          chevron.textContent = '▾';
-
-          const subTitle = document.createElement('span');
-          subTitle.textContent = group.subcat;
-
-          titleWrap.appendChild(chevron);
-          titleWrap.appendChild(subTitle);
-
-          const countSpan = document.createElement('span');
-          countSpan.className = 'accordion-count';
-          countSpan.textContent = group.items.length;
-
-          trigger.appendChild(titleWrap);
-          trigger.appendChild(countSpan);
-
-          trigger.addEventListener('click', () => {
-            if (expandedGroups.has(groupKey)) {
-              expandedGroups.delete(groupKey);
-            } else {
-              expandedGroups.add(groupKey);
-            }
-            renderIndexAndReader();
-          });
-
-          groupWrap.appendChild(trigger);
-        }
-
-        const bodyWrap = document.createElement('div');
-        bodyWrap.className = 'accordion-body';
-
-        const ul = document.createElement('ul');
-        ul.className = 'index-list';
-
-        group.items.forEach(piece => {
-          globalCounter += 1;
-          const li = document.createElement('li');
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.dataset.id = piece.id;
-          btn.className = 'index-item-btn' + (piece.id === selectedId ? ' active' : '');
-
-          const titleSpan = document.createElement('span');
-          titleSpan.className = 'index-item-title';
-          titleSpan.textContent = piece.title || 'ללא כותרת';
-
-          const numSpan = document.createElement('span');
-          numSpan.className = 'index-item-num';
-          numSpan.textContent = globalCounter;
-
-          btn.appendChild(titleSpan);
-          btn.appendChild(numSpan);
-
-          btn.addEventListener('click', () => {
-            selectedId = piece.id;
-            renderIndexAndReader();
-            if (window.innerWidth <= 820) {
-              document.getElementById('reader-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-          });
-
-          li.appendChild(btn);
-          ul.appendChild(li);
+        btn.addEventListener('click', () => {
+          selectedId = piece.id;
+          renderIndexAndReader();
+          if (window.innerWidth <= 820) {
+            document.getElementById('reader-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
         });
 
-        bodyWrap.appendChild(ul);
-        groupWrap.appendChild(bodyWrap);
-        panelEl.appendChild(groupWrap);
+        li.appendChild(btn);
+        ul.appendChild(li);
       });
 
-      const activeBtn = panelEl.querySelector('.index-item-btn.active');
+      listEl.appendChild(ul);
+
+      const activeBtn = listEl.querySelector('.index-item-btn.active');
       if (activeBtn) {
         activeBtn.scrollIntoView({ block: 'nearest' });
       }
 
-      const currentPiece = orderedPieces.find(p => p.id === selectedId) || orderedPieces[0];
+      const currentPiece = currentPieces.find(p => p.id === selectedId) || currentPieces[0];
       renderReader(currentPiece);
     }
 
-    function buildCategories() {
-      const tabsEl = document.getElementById('cat-tabs');
+    function buildFilterBar() {
+      const barEl = document.getElementById('filter-bar');
       const cats = Array.from(new Set(allPieces.map(p => p.category || 'יצירה')));
+      const subcats = Array.from(new Set(allPieces.map(p => p._subcat).filter(Boolean)));
 
-      tabsEl.innerHTML = '';
+      barEl.innerHTML = '';
+
       const allBtn = document.createElement('button');
       allBtn.type = 'button';
-      allBtn.className = 'cat-tab' + (currentCategory === 'all' ? ' active' : '');
-      allBtn.dataset.cat = 'all';
+      const isAllActive = filterMode.type === 'cat' && filterMode.value === 'all';
+      allBtn.className = 'cat-tab' + (isAllActive ? ' active' : '');
       allBtn.textContent = `הכל (${allPieces.length})`;
-      tabsEl.appendChild(allBtn);
+      allBtn.addEventListener('click', () => {
+        filterMode = { type: 'cat', value: 'all' };
+        selectedId = null;
+        buildFilterBar();
+        renderIndexAndReader();
+      });
+      barEl.appendChild(allBtn);
 
       cats.forEach(cat => {
         const count = allPieces.filter(p => (p.category || 'יצירה') === cat).length;
+        const isActive = filterMode.type === 'cat' && filterMode.value === cat;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'cat-tab' + (currentCategory === cat ? ' active' : '');
-        btn.dataset.cat = cat;
+        btn.className = 'cat-tab' + (isActive ? ' active' : '');
         btn.textContent = `${cat} (${count})`;
-        tabsEl.appendChild(btn);
+        btn.addEventListener('click', () => {
+          filterMode = { type: 'cat', value: cat };
+          selectedId = null;
+          buildFilterBar();
+          renderIndexAndReader();
+        });
+        barEl.appendChild(btn);
       });
 
-      tabsEl.addEventListener('click', (e) => {
-        const btn = e.target.closest('.cat-tab');
-        if (!btn) return;
-        currentCategory = btn.dataset.cat;
-        tabsEl.querySelectorAll('.cat-tab').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        selectedId = null;
-        renderIndexAndReader();
-      });
+      if (subcats.length > 0) {
+        const divider = document.createElement('span');
+        divider.className = 'filter-divider';
+        barEl.appendChild(divider);
+
+        subcats.forEach(sub => {
+          const count = allPieces.filter(p => p._subcat === sub).length;
+          const isActive = filterMode.type === 'subcat' && filterMode.value === sub;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'subcat-tab' + (isActive ? ' active' : '');
+          btn.textContent = `${sub} (${count})`;
+          btn.addEventListener('click', () => {
+            filterMode = { type: 'subcat', value: sub };
+            selectedId = null;
+            buildFilterBar();
+            renderIndexAndReader();
+          });
+          barEl.appendChild(btn);
+        });
+      }
     }
 
     function stepPiece(delta) {
-      if (!orderedPieces.length) return;
-      const idx = orderedPieces.findIndex(p => p.id === selectedId);
-      if (idx === -1) {
-        selectedId = orderedPieces[0].id;
-        renderIndexAndReader();
-        return;
-      }
+      const idx = currentPieces.findIndex(p => p.id === selectedId);
+      if (idx === -1) return;
       const nextIdx = idx + delta;
-      if (nextIdx >= 0 && nextIdx < orderedPieces.length) {
-        const target = orderedPieces[nextIdx];
-        const groupKey = `${currentCategory}::${target._subcat || DEFAULT_SUBCAT}`;
-        expandedGroups.add(groupKey);
-        selectedId = target.id;
+      if (nextIdx >= 0 && nextIdx < currentPieces.length) {
+        selectedId = currentPieces[nextIdx].id;
         renderIndexAndReader();
       }
     }
@@ -733,7 +638,7 @@
         renderReader({
           id: null,
           category: '',
-          _subcat: '',
+          _subcat: null,
           title: 'הקישור פג תוקף',
           _cleanText: 'הקישור הזמני לקטע זה אינו תקף עוד.'
         });
@@ -766,7 +671,7 @@
           selectedId = shared.pieceId;
         }
 
-        buildCategories();
+        buildFilterBar();
         renderIndexAndReader();
       } catch (err) {
         console.error(err);
