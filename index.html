@@ -7,19 +7,17 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="manifest.json">
-  <title> מילים </title>
+  <title>מילים</title>
   <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600&family=Frank+Ruhl+Libre:wght@400;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg-base: #f7f4ef;
+      --paper: #fcfbf9;
       --text-main: #222222;
       --text-muted: #666666;
       --primary: #475d71;
-      --card-bg: rgba(255, 255, 255, 0.9);
-      --card-border: rgba(230, 226, 221, 0.9);
-      --accent-glow-1: rgba(215, 195, 170, 0.6);
-      --accent-glow-2: rgba(180, 200, 220, 0.55);
-      --accent-glow-3: rgba(230, 220, 200, 0.5);
+      --border: #e5e0d8;
+      --soft-highlight: rgba(71, 93, 113, 0.08);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Assistant', sans-serif; }
@@ -28,531 +26,306 @@
       background-color: var(--bg-base);
       color: var(--text-main);
       min-height: 100vh;
-      line-height: 1.6;
-      padding: 60px 20px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      position: relative;
-      overflow-x: hidden;
+      line-height: 1.65;
+      padding: 36px 20px 60px;
     }
 
-    /* --- מצב קריאה ממוקד לקישור בודד --- */
-    body.focus-mode .menu-toggle-btn,
-    body.focus-mode .sidebar-drawer,
-    body.focus-mode .drawer-overlay,
-    body.focus-mode .container {
-      display: none !important;
-    }
-
-    body.focus-mode .modal-overlay {
-      background: transparent;
-      backdrop-filter: none;
-    }
-
-    body.focus-mode .modal-content {
-      box-shadow: 0 20px 50px rgba(71, 93, 113, 0.14);
-      border: 1px solid var(--card-border);
-    }
-
-    .focus-reopen-bar {
-      display: none;
-      margin-top: 24vh;
-      text-align: center;
-    }
-
-    body.focus-mode .focus-reopen-bar {
-      display: block;
-    }
-
-    .reopen-piece-btn {
-      background: rgba(255, 255, 255, 0.88);
-      border: 1px solid var(--card-border);
-      color: var(--primary);
-      padding: 10px 20px;
-      border-radius: 24px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      cursor: pointer;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
-      transition: all 0.25s ease;
-    }
-
-    .reopen-piece-btn:hover {
-      background: var(--primary);
-      color: #fff;
-    }
-
-    /* --- רקע דינאמי חי (Blobs) --- */
-    .ambient-bg {
-      position: fixed;
-      top: 0; left: 0; width: 100vw; height: 100vh;
-      z-index: -1;
-      pointer-events: none;
-      overflow: hidden;
-    }
-
-    .blob {
-      position: absolute;
-      border-radius: 50%;
-      filter: blur(70px);
-      animation: floatAnimation 14s infinite ease-in-out alternate;
-    }
-
-    .blob-1 { width: 550px; height: 550px; background: var(--accent-glow-1); top: -100px; right: -100px; }
-    .blob-2 { width: 650px; height: 650px; background: var(--accent-glow-2); bottom: -150px; left: -100px; animation-delay: -7s; }
-    .blob-3 { width: 400px; height: 400px; background: var(--accent-glow-3); top: 40%; left: 30%; animation-delay: -4s; }
-
-    @keyframes floatAnimation {
-      0% { transform: translate(0, 0) scale(1); }
-      50% { transform: translate(60px, 40px) scale(1.12); }
-      100% { transform: translate(-40px, -50px) scale(0.92); }
-    }
-
-    /* --- חותמת מים דיסקרטית ושקטה בפינה --- */
     .subtle-watermark {
       position: fixed;
-      bottom: 30px;
-      left: 35px;
+      bottom: 20px;
+      left: 26px;
       font-family: 'Frank Ruhl Libre', serif;
       font-size: 0.95rem;
       font-weight: 600;
       color: var(--primary);
-      opacity: 0.3;
+      opacity: 0.28;
       letter-spacing: 2px;
       pointer-events: none;
-      z-index: 5;
       user-select: none;
     }
 
-    /* --- כפתור תפריט דיסקרטי --- */
-    .menu-toggle-btn {
-      position: fixed;
-      top: 25px; right: 25px;
-      background: rgba(255, 255, 255, 0.85);
-      border: 1px solid var(--card-border);
-      padding: 10px 18px;
-      border-radius: 30px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      color: var(--primary);
-      cursor: pointer;
-      backdrop-filter: blur(10px);
-      box-shadow: 0 4px 15px rgba(0,0,0,0.05);
-      transition: all 0.3s ease;
-      z-index: 99;
-      display: flex;
-      align-items: center;
-      gap: 8px;
+    .page-wrap {
+      max-width: 1120px;
+      margin: 0 auto;
     }
-
-    .menu-toggle-btn:hover {
-      background: var(--primary);
-      color: #fff;
-      transform: translateY(-2px);
-      box-shadow: 0 6px 20px rgba(71, 93, 113, 0.2);
-    }
-
-    /* --- מגירת צד נסתרת --- */
-    .sidebar-drawer {
-      position: fixed;
-      top: 0; right: -380px;
-      width: 350px; max-width: 90vw; height: 100vh;
-      background: rgba(253, 253, 252, 0.92);
-      backdrop-filter: blur(20px);
-      border-left: 1px solid var(--card-border);
-      box-shadow: -10px 0 40px rgba(0,0,0,0.08);
-      z-index: 1001;
-      transition: right 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-      padding: 40px 25px;
-      display: flex; flex-direction: column; gap: 30px;
-    }
-
-    .sidebar-drawer.active { right: 0; }
-
-    .sidebar-header {
-      display: flex; justify-content: space-between; align-items: center;
-      border-bottom: 1px solid var(--card-border); padding-bottom: 15px;
-    }
-
-    .sidebar-title { font-family: 'Frank Ruhl Libre', serif; font-size: 1.4rem; font-weight: 700; }
-
-    .sidebar-close {
-      background: rgba(0,0,0,0.05); border: none; width: 34px; height: 34px;
-      border-radius: 50%; font-size: 1.2rem; cursor: pointer;
-      display: flex; align-items: center; justify-content: center; transition: background 0.2s;
-    }
-    .sidebar-close:hover { background: rgba(0,0,0,0.1); }
-
-    .sidebar-section { display: flex; flex-direction: column; gap: 12px; }
-    .sidebar-label { font-size: 0.9rem; font-weight: 600; color: var(--text-muted); }
-
-    .search-input {
-      background: rgba(255, 255, 255, 0.8); border: 1px solid var(--card-border);
-      padding: 10px 16px; border-radius: 12px; font-size: 0.95rem; width: 100%;
-      color: var(--text-main); outline: none; transition: all 0.3s;
-    }
-    .search-input:focus { border-color: var(--primary); box-shadow: 0 4px 12px rgba(71, 93, 113, 0.1); }
-
-    .filter-bar { display: flex; flex-direction: column; gap: 8px; }
-    .filter-btn {
-      background: rgba(255, 255, 255, 0.6); border: 1px solid var(--card-border);
-      padding: 10px 16px; border-radius: 12px; font-size: 0.95rem; text-align: right;
-      color: var(--text-main); cursor: pointer; transition: all 0.2s ease;
-    }
-    .filter-btn:hover, .filter-btn.active {
-      background: var(--primary); color: #ffffff; border-color: var(--primary); padding-right: 20px;
-    }
-
-    .drawer-overlay {
-      position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-      background: rgba(15, 15, 15, 0.3); backdrop-filter: blur(4px);
-      z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
-    }
-    .drawer-overlay.active { opacity: 1; pointer-events: all; }
-
-    .container { max-width: 950px; width: 100%; z-index: 1; }
 
     header {
-      text-align: center;
-      margin-bottom: 50px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 22px;
     }
 
-    h1 {
+    .brand h1 {
       font-family: 'Frank Ruhl Libre', serif;
-      font-size: 2.8rem;
+      font-size: 2.2rem;
       font-weight: 700;
       color: #1a1a1a;
-      letter-spacing: -0.5px;
-      margin-bottom: 8px;
     }
 
-    p.subtitle {
+    .brand p {
       color: var(--text-muted);
-      font-size: 1.05rem;
-      font-weight: 300;
+      font-size: 0.95rem;
     }
 
-    /* --- רשת כרטיסים אקסקלוסיבית עם הברקת אור --- */
-    .chocolate-box-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 22px;
-    }
-
-    .chocolat-piece {
-      background: rgba(255, 255, 255, 0.9);
-      backdrop-filter: blur(12px);
-      border: 1px solid var(--card-border);
-      border-radius: 18px;
-      height: 170px;
-      padding: 22px;
+    .top-controls {
       display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      cursor: pointer;
-      position: relative;
-      overflow: hidden;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.03);
-      transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
-    }
-
-    .chocolat-piece::after {
-      content: '';
-      position: absolute;
-      top: -50%;
-      left: -50%;
-      width: 200%;
-      height: 200%;
-      background: linear-gradient(
-        135deg,
-        transparent 45%,
-        rgba(255, 255, 255, 0.7) 50%,
-        transparent 55%
-      );
-      transform: translateY(-100%) translateX(-100%) rotate(25deg);
-      animation: luxuryShimmer 9s infinite ease-in-out;
-      pointer-events: none;
-    }
-
-    .chocolat-piece:nth-child(2n)::after { animation-delay: 3s; }
-    .chocolat-piece:nth-child(3n)::after { animation-delay: 6s; }
-
-    @keyframes luxuryShimmer {
-      0% { transform: translateY(-100%) translateX(-100%) rotate(25deg); }
-      25%, 100% { transform: translateY(100%) translateX(100%) rotate(25deg); }
-    }
-
-    .chocolat-piece:hover, .chocolat-piece.active-mobile {
-      transform: translateY(-6px) scale(1.02);
-      background: rgba(255, 255, 255, 0.98);
-      box-shadow: 0 16px 40px rgba(71, 93, 113, 0.15);
-      border-color: rgba(71, 93, 113, 0.4);
-      height: 230px;
-      z-index: 10;
-    }
-
-    .piece-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-    }
-
-    .piece-cat {
-      font-size: 0.75rem;
-      background: rgba(71, 93, 113, 0.08);
-      color: var(--primary);
-      padding: 3px 9px;
-      border-radius: 10px;
-      font-weight: 600;
-    }
-
-    .piece-title {
-      font-family: 'Frank Ruhl Libre', serif;
-      font-size: 1.25rem;
-      font-weight: 700;
-      color: #1a1a1a;
-      line-height: 1.35;
-      margin-top: 10px;
-    }
-
-    .piece-peek {
-      font-family: 'Frank Ruhl Libre', serif;
-      font-size: 0.9rem;
-      color: #444;
-      line-height: 1.6;
-      opacity: 0;
-      transform: translateY(12px);
-      transition: opacity 0.35s ease, transform 0.35s ease;
-      display: -webkit-box;
-      -webkit-line-clamp: 3;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-      margin-top: 8px;
-    }
-
-    .chocolat-piece:hover .piece-peek, .chocolat-piece.active-mobile .piece-peek {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    .piece-hint {
-      font-size: 0.78rem;
-      color: var(--primary);
-      font-weight: 600;
-      opacity: 0;
-      transform: translateY(5px);
-      transition: all 0.3s ease;
-      margin-top: auto;
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .chocolat-piece:hover .piece-hint, .chocolat-piece.active-mobile .piece-hint {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    /* --- מודאל קריאה מלאה --- */
-    .modal-overlay {
-      position: fixed;
-      top: 0; left: 0; width: 100vw; height: 100vh;
-      background: rgba(15, 15, 15, 0.45);
-      backdrop-filter: blur(10px);
-      z-index: 1000;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.4s ease;
-      padding: 20px;
-    }
-
-    .modal-overlay.active { opacity: 1; pointer-events: all; }
-
-    .modal-content {
-      background: #fdfdfc;
-      border-radius: 24px;
-      max-width: 680px;
-      width: 100%;
-      max-height: 85vh;
-      overflow-y: auto;
-      padding: 45px;
-      box-shadow: 0 25px 60px rgba(0,0,0,0.2);
-      position: relative;
-      transform: translateY(20px);
-      transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-      border: 1px solid rgba(255,255,255,0.6);
-    }
-
-    .modal-overlay.active .modal-content { transform: translateY(0); }
-
-    .close-btn {
-      position: absolute;
-      top: 22px; left: 22px;
-      background: rgba(0,0,0,0.05);
-      border: none;
-      width: 38px; height: 38px;
-      border-radius: 50%;
-      font-size: 1.2rem;
-      cursor: pointer;
-      display: flex; align-items: center; justify-content: center;
-      transition: background 0.2s, transform 0.2s;
-    }
-    .close-btn:hover { background: rgba(0,0,0,0.1); transform: rotate(90deg); }
-
-    .modal-header-actions {
-      display: flex;
-      justify-content: space-between;
       align-items: center;
       gap: 10px;
-      margin-bottom: 15px;
-      padding-left: 44px;
       flex-wrap: wrap;
     }
 
-    .modal-controls {
-      display: flex;
-      align-items: center;
-      gap: 8px;
+    .search-box {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--paper);
+      font-size: 0.92rem;
+      color: var(--text-main);
+      min-width: 210px;
+      outline: none;
     }
 
-    .share-temp-btn {
-      background: rgba(71, 93, 113, 0.08);
-      border: 1px solid rgba(71, 93, 113, 0.2);
-      color: var(--primary);
-      padding: 5px 12px;
-      border-radius: 10px;
-      font-size: 0.85rem;
-      font-weight: 600;
+    .search-box:focus {
+      border-color: var(--primary);
+    }
+
+    .cat-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+
+    .cat-tab {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.9rem;
       cursor: pointer;
       transition: all 0.2s ease;
     }
 
-    .share-temp-btn:hover {
+    .cat-tab:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .cat-tab.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    /* --- תצוגת ספר מפוצלת: רשימה בצד + דף קריאה --- */
+    .book-layout {
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .index-panel {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      max-height: 74vh;
+      overflow-y: auto;
+    }
+
+    .index-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .index-item-btn {
+      width: 100%;
+      text-align: right;
+      background: transparent;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: background 0.18s ease;
+    }
+
+    .index-item-btn:hover {
+      background: var(--soft-highlight);
+    }
+
+    .index-item-btn.active {
       background: var(--primary);
       color: #fff;
     }
 
-    .share-feedback {
+    .index-item-title {
+      font-family: 'Frank Ruhl Libre', serif;
+      font-size: 1.05rem;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .index-item-meta {
+      font-size: 0.78rem;
+      opacity: 0.72;
+    }
+
+    .reader-panel {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 36px 40px;
+      min-height: 58vh;
+    }
+
+    .reader-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .reader-cat {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--primary);
+      background: var(--soft-highlight);
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    .reader-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .action-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .action-btn:hover:not(:disabled) {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .action-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    .share-msg {
       font-size: 0.82rem;
       color: var(--primary);
+      font-weight: 600;
       min-height: 20px;
-      margin-bottom: 10px;
-      font-weight: 600;
+      margin-bottom: 8px;
     }
 
-    .font-sizer { display: flex; gap: 6px; background: rgba(0,0,0,0.05); padding: 4px; border-radius: 8px; }
-    .font-btn {
-      background: transparent; border: none; padding: 2px 8px; font-size: 0.85rem; font-weight: 600;
-      cursor: pointer; color: var(--text-muted); border-radius: 6px; transition: all 0.2s;
-    }
-    .font-btn:hover { background: white; color: var(--primary); box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
-
-    .modal-cat {
-      font-size: 0.85rem;
-      color: var(--primary);
-      font-weight: 600;
-      display: inline-block;
-    }
-
-    .modal-title {
+    .reader-title {
       font-family: 'Frank Ruhl Libre', serif;
-      font-size: 2.1rem;
+      font-size: 2rem;
       font-weight: 700;
+      color: #161616;
       margin-bottom: 20px;
-      color: #111;
+      line-height: 1.3;
     }
 
-    .modal-body {
+    .reader-body {
       font-family: 'Frank Ruhl Libre', serif;
       font-size: 1.25rem;
-      line-height: 1.9;
-      color: #2b2b2b;
+      line-height: 1.95;
+      color: #262626;
       white-space: pre-wrap;
-      transition: font-size 0.2s ease;
     }
 
-    .expired-notice {
-      text-align: center;
-      padding: 36px 20px;
+    .status-msg {
       color: var(--text-muted);
-      font-size: 1.05rem;
+      padding: 30px 10px;
+      text-align: center;
+      font-size: 1rem;
     }
 
-    .loading { text-align: center; color: var(--text-muted); font-size: 1.1rem; margin-top: 60px; grid-column: 1 / -1; }
+    @media (max-width: 820px) {
+      .book-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .index-panel {
+        max-height: 240px;
+      }
+
+      .reader-panel {
+        padding: 24px 20px;
+      }
+    }
   </style>
 </head>
 <body>
-
-  <!-- רקע דינאמי חי -->
-  <div class="ambient-bg">
-    <div class="blob blob-1"></div>
-    <div class="blob blob-2"></div>
-    <div class="blob blob-3"></div>
-  </div>
-
-  <!-- חותמת מים דיסקרטית ושקטה בפינה -->
   <div class="subtle-watermark">Tנופת</div>
 
-  <button class="menu-toggle-btn" id="menu-toggle-btn">
-    <span>☰</span> חיפוש וסינון
-  </button>
-
-  <div class="drawer-overlay" id="drawer-overlay"></div>
-  <aside class="sidebar-drawer" id="sidebar-drawer">
-    <div class="sidebar-header">
-      <h2 class="sidebar-title">ניווט וסינון</h2>
-      <button class="sidebar-close" id="sidebar-close">&times;</button>
-    </div>
-
-    <div class="sidebar-section">
-      <span class="sidebar-label">חיפוש חופשי</span>
-      <input type="text" id="search-input" class="search-input" placeholder="הקלד לחיפוש ביצירות...">
-    </div>
-
-    <div class="sidebar-section">
-      <span class="sidebar-label">קטגוריות</span>
-      <nav class="filter-bar" id="filter-bar">
-        <button class="filter-btn active" data-cat="all">הכל</button>
-      </nav>
-    </div>
-  </aside>
-
-  <div class="container">
+  <div class="page-wrap">
     <header>
-      <h1>מילים</h1>
-      <p class="subtitle">מרחב יצירה מינימליסטי</p>
+      <div class="brand">
+        <h1>מילים</h1>
+        <p>אינדקס קריאה לפי קטגוריה</p>
+      </div>
+      <div class="top-controls">
+        <input type="text" id="search-input" class="search-box" placeholder="חיפוש בכותרת או בטקסט...">
+      </div>
     </header>
 
-    <main id="poetry-container" class="chocolate-box-grid">
-      <div class="loading">טוען יצירות מהענן...</div>
-    </main>
-  </div>
+    <nav class="cat-tabs" id="cat-tabs">
+      <button class="cat-tab active" data-cat="all">הכל</button>
+    </nav>
 
-  <div class="focus-reopen-bar" id="focus-reopen-bar">
-    <button class="reopen-piece-btn" id="reopen-piece-btn" type="button">פתיחת הקטע שוב</button>
-  </div>
+    <div class="book-layout" id="book-layout">
+      <aside class="index-panel">
+        <ul class="index-list" id="index-list">
+          <li class="status-msg">טוען...</li>
+        </ul>
+      </aside>
 
-  <!-- מודאל קריאה -->
-  <div class="modal-overlay" id="modal-overlay">
-    <div class="modal-content">
-      <button class="close-btn" id="close-modal">&times;</button>
-      <div class="modal-header-actions" id="modal-header-actions">
-        <span class="modal-cat" id="modal-cat"></span>
-        <div class="modal-controls" id="modal-controls">
-          <button class="share-temp-btn" id="share-temp-btn" type="button" onclick="copyTempLink()">קישור ל-12 שעות</button>
-          <div class="font-sizer">
-            <button class="font-btn" onclick="changeFontSize(1)" title="הגדל טקסט">A+</button>
-            <button class="font-btn" onclick="changeFontSize(-1)" title="הקטן טקסט">A-</button>
+      <main class="reader-panel" id="reader-panel">
+        <div class="reader-topbar">
+          <span class="reader-cat" id="reader-cat">יצירה</span>
+          <div class="reader-actions">
+            <button class="action-btn" id="prev-btn" type="button">הקודם</button>
+            <button class="action-btn" id="next-btn" type="button">הבא</button>
+            <button class="action-btn" id="font-up-btn" type="button" title="הגדל טקסט">A+</button>
+            <button class="action-btn" id="font-down-btn" type="button" title="הקטן טקסט">A-</button>
+            <button class="action-btn" id="share-btn" type="button">קישור ל-12 שעות</button>
           </div>
         </div>
-      </div>
-      <div class="share-feedback" id="share-feedback"></div>
-      <h2 class="modal-title" id="modal-title"></h2>
-      <div class="modal-body" id="modal-body"></div>
+        <div class="share-msg" id="share-msg"></div>
+        <h2 class="reader-title" id="reader-title">טוען קטעים...</h2>
+        <div class="reader-body" id="reader-body"></div>
+      </main>
     </div>
   </div>
 
@@ -575,317 +348,228 @@
     const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
 
     let allPieces = [];
+    let filteredPieces = [];
     let currentCategory = 'all';
-    let currentSearchQuery = '';
-    let currentModalFontSize = 1.25;
-    let activePieceId = null;
-    let focusedPieceId = null;
-    let isFocusMode = false;
-
-    function escapeHtml(text) {
-      return (text || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
-    }
+    let currentSearch = '';
+    let selectedId = null;
+    let fontSizeRem = 1.25;
 
     function getSharedPieceParams() {
       const params = new URLSearchParams(window.location.search);
       const pieceId = params.get('piece');
       const expRaw = params.get('exp');
       if (!pieceId || !expRaw) return null;
-
       const exp = Number(expRaw);
       if (!Number.isFinite(exp)) return null;
-
       return { pieceId, exp };
     }
 
-    function showExpiredNotice() {
-      isFocusMode = true;
-      focusedPieceId = null;
-      document.body.classList.add('focus-mode');
-      document.getElementById('reopen-piece-btn').style.display = 'none';
-      activePieceId = null;
+    function renderReader(piece) {
+      const titleEl = document.getElementById('reader-title');
+      const bodyEl = document.getElementById('reader-body');
+      const catEl = document.getElementById('reader-cat');
+      const prevBtn = document.getElementById('prev-btn');
+      const nextBtn = document.getElementById('next-btn');
 
-      document.getElementById('modal-cat').textContent = '';
-      document.getElementById('modal-controls').style.display = 'none';
-      document.getElementById('share-feedback').textContent = '';
-      document.getElementById('modal-title').textContent = '';
-      document.getElementById('modal-body').innerHTML = `
-        <div class="expired-notice">
-          הקישור הזמני לקטע זה פג תוקף.
-        </div>
-      `;
-      document.getElementById('modal-overlay').classList.add('active');
+      document.getElementById('share-msg').textContent = '';
+
+      if (!piece) {
+        selectedId = null;
+        catEl.textContent = '';
+        titleEl.textContent = 'אין קטעים להצגה';
+        bodyEl.textContent = 'נסה לשנות קטגוריה או מילת חיפוש.';
+        prevBtn.disabled = true;
+        nextBtn.disabled = true;
+        return;
+      }
+
+      selectedId = piece.id;
+      catEl.textContent = piece.category || 'יצירה';
+      titleEl.textContent = piece.title || 'ללא כותרת';
+      bodyEl.textContent = piece.text || '';
+      bodyEl.style.fontSize = fontSizeRem + 'rem';
+
+      const idx = filteredPieces.findIndex(p => p.id === piece.id);
+      prevBtn.disabled = idx <= 0;
+      nextBtn.disabled = idx === -1 || idx >= filteredPieces.length - 1;
     }
 
-    async function loadLiteraryPieces() {
-      const container = document.getElementById('poetry-container');
-      const sharedParams = getSharedPieceParams();
+    function renderIndexAndReader() {
+      const listEl = document.getElementById('index-list');
 
-      if (sharedParams && Date.now() > sharedParams.exp) {
-        container.innerHTML = '';
-        showExpiredNotice();
-        setupGlobalKeyboardEvents();
+      filteredPieces = allPieces.filter(p => {
+        const matchCat = currentCategory === 'all' || (p.category || 'יצירה') === currentCategory;
+        const q = currentSearch.toLowerCase();
+        const matchSearch = !q ||
+          (p.title || '').toLowerCase().includes(q) ||
+          (p.text || '').toLowerCase().includes(q);
+        return matchCat && matchSearch;
+      });
+
+      listEl.innerHTML = '';
+
+      if (filteredPieces.length === 0) {
+        listEl.innerHTML = `<li class="status-msg">לא נמצאו קטעים.</li>`;
+        renderReader(null);
+        return;
+      }
+
+      if (!filteredPieces.some(p => p.id === selectedId)) {
+        selectedId = filteredPieces[0].id;
+      }
+
+      filteredPieces.forEach(piece => {
+        const li = document.createElement('li');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'index-item-btn' + (piece.id === selectedId ? ' active' : '');
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'index-item-title';
+        titleSpan.textContent = piece.title || 'ללא כותרת';
+
+        const metaSpan = document.createElement('span');
+        metaSpan.className = 'index-item-meta';
+        metaSpan.textContent = piece.category || 'יצירה';
+
+        btn.appendChild(titleSpan);
+        btn.appendChild(metaSpan);
+
+        btn.addEventListener('click', () => {
+          selectedId = piece.id;
+          renderIndexAndReader();
+          if (window.innerWidth <= 820) {
+            document.getElementById('reader-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
+
+        li.appendChild(btn);
+        listEl.appendChild(li);
+      });
+
+      const currentPiece = filteredPieces.find(p => p.id === selectedId) || filteredPieces[0];
+      renderReader(currentPiece);
+    }
+
+    function buildCategories() {
+      const tabsEl = document.getElementById('cat-tabs');
+      const cats = Array.from(new Set(allPieces.map(p => p.category || 'יצירה')));
+
+      tabsEl.innerHTML = '';
+      const allBtn = document.createElement('button');
+      allBtn.type = 'button';
+      allBtn.className = 'cat-tab' + (currentCategory === 'all' ? ' active' : '');
+      allBtn.dataset.cat = 'all';
+      allBtn.textContent = `הכל (${allPieces.length})`;
+      tabsEl.appendChild(allBtn);
+
+      cats.forEach(cat => {
+        const count = allPieces.filter(p => (p.category || 'יצירה') === cat).length;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cat-tab' + (currentCategory === cat ? ' active' : '');
+        btn.dataset.cat = cat;
+        btn.textContent = `${cat} (${count})`;
+        tabsEl.appendChild(btn);
+      });
+
+      tabsEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('.cat-tab');
+        if (!btn) return;
+        currentCategory = btn.dataset.cat;
+        tabsEl.querySelectorAll('.cat-tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedId = null;
+        renderIndexAndReader();
+      });
+    }
+
+    function stepPiece(delta) {
+      const idx = filteredPieces.findIndex(p => p.id === selectedId);
+      if (idx === -1) return;
+      const nextIdx = idx + delta;
+      if (nextIdx >= 0 && nextIdx < filteredPieces.length) {
+        selectedId = filteredPieces[nextIdx].id;
+        renderIndexAndReader();
+      }
+    }
+
+    async function copyTempLink() {
+      if (!selectedId) return;
+      const exp = Date.now() + TWELVE_HOURS_MS;
+      const url = new URL(window.location.href);
+      url.searchParams.set('piece', selectedId);
+      url.searchParams.set('exp', String(exp));
+
+      const msgEl = document.getElementById('share-msg');
+      try {
+        await navigator.clipboard.writeText(url.toString());
+        msgEl.textContent = 'הקישור הועתק — תקף ל-12 שעות';
+      } catch {
+        msgEl.textContent = url.toString();
+      }
+    }
+
+    async function init() {
+      const shared = getSharedPieceParams();
+      if (shared && Date.now() > shared.exp) {
+        renderReader({
+          id: null,
+          category: '',
+          title: 'הקישור פג תוקף',
+          text: 'הקישור הזמני לקטע זה אינו תקף עוד.'
+        });
+        document.getElementById('prev-btn').disabled = true;
+        document.getElementById('next-btn').disabled = true;
+        document.getElementById('share-btn').disabled = true;
         return;
       }
 
       try {
         const q = query(collection(db, "notes"), where("isPublic", "==", true));
-        const querySnapshot = await getDocs(q);
+        const snap = await getDocs(q);
         allPieces = [];
-
-        querySnapshot.forEach((docSnap) => {
-          const note = docSnap.data();
-          if (!note.archived) {
-            allPieces.push({ id: docSnap.id, ...note });
+        snap.forEach(docSnap => {
+          const data = docSnap.data();
+          if (!data.archived) {
+            allPieces.push({ id: docSnap.id, ...data });
           }
         });
 
         allPieces.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-        if (sharedParams) {
-          const found = allPieces.find(p => p.id === sharedParams.pieceId);
-          if (found) {
-            focusedPieceId = found.id;
-            document.getElementById('reopen-piece-btn').style.display = 'inline-block';
-            openModal(found.id, { focus: true });
-            setupGlobalKeyboardEvents();
-            return;
-          } else {
-            container.innerHTML = '';
-            showExpiredNotice();
-            setupGlobalKeyboardEvents();
-            return;
-          }
+        if (shared && allPieces.some(p => p.id === shared.pieceId)) {
+          selectedId = shared.pieceId;
         }
 
-        if (allPieces.length === 0) {
-          container.innerHTML = `<div class="loading">עדיין אין יצירות להצגה.</div>`;
-          return;
-        }
-
-        buildCategoryFilters();
-        renderPieces();
-        setupMenuAndSearch();
-        setupGlobalKeyboardEvents();
-
-      } catch (error) {
-        console.error(error);
-        container.innerHTML = `<div class="loading" style="color: #be123c;">שגיאה בטעינת הנתונים מהענן.</div>`;
-      }
-    }
-
-    function setupMenuAndSearch() {
-      const toggleBtn = document.getElementById('menu-toggle-btn');
-      const drawer = document.getElementById('sidebar-drawer');
-      const overlay = document.getElementById('drawer-overlay');
-      const closeBtn = document.getElementById('sidebar-close');
-      const searchInput = document.getElementById('search-input');
-
-      function openDrawer() {
-        drawer.classList.add('active');
-        overlay.classList.add('active');
-        searchInput.focus();
-      }
-
-      function closeDrawer() {
-        drawer.classList.remove('active');
-        overlay.classList.remove('active');
-      }
-
-      toggleBtn.addEventListener('click', openDrawer);
-      closeBtn.addEventListener('click', closeDrawer);
-      overlay.addEventListener('click', closeDrawer);
-
-      searchInput.addEventListener('input', (e) => {
-        currentSearchQuery = e.target.value.trim().toLowerCase();
-        renderPieces();
-      });
-
-      window.closeDrawer = closeDrawer;
-    }
-
-    function setupGlobalKeyboardEvents() {
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-          const drawer = document.getElementById('sidebar-drawer');
-          if (drawer && drawer.classList.contains('active') && window.closeDrawer) {
-            window.closeDrawer();
-          }
-          if (document.getElementById('modal-overlay').classList.contains('active')) {
-            closeModal();
-          }
-        }
-      });
-    }
-
-    function buildCategoryFilters() {
-      const filterBar = document.getElementById('filter-bar');
-      const categories = new Set(allPieces.map(p => p.category || 'יצירה'));
-      
-      filterBar.innerHTML = `<button class="filter-btn active" data-cat="all">הכל</button>`;
-      
-      categories.forEach(cat => {
-        const btn = document.createElement('button');
-        btn.className = 'filter-btn';
-        btn.dataset.cat = cat;
-        btn.textContent = cat;
-        filterBar.appendChild(btn);
-      });
-
-      filterBar.addEventListener('click', (e) => {
-        if (e.target.classList.contains('filter-btn')) {
-          document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-          e.target.classList.add('active');
-          currentCategory = e.target.dataset.cat;
-          renderPieces();
-        }
-      });
-    }
-
-    function renderPieces() {
-      const container = document.getElementById('poetry-container');
-      
-      let filtered = allPieces.filter(p => {
-        const matchesCategory = (currentCategory === 'all' || (p.category || 'יצירה') === currentCategory);
-        const title = (p.title || '').toLowerCase();
-        const text = (p.text || '').toLowerCase();
-        const matchesSearch = !currentSearchQuery || title.includes(currentSearchQuery) || text.includes(currentSearchQuery);
-        
-        return matchesCategory && matchesSearch;
-      });
-
-      if (filtered.length === 0) {
-        container.innerHTML = `<div class="loading">לא נמצאו יצירות התואמות את החיפוש.</div>`;
-        return;
-      }
-
-      let html = '';
-      filtered.forEach(p => {
-        const title = p.title || 'ללא כותרת';
-        const cat = p.category || 'יצירה';
-        
-        html += `
-          <div class="chocolat-piece" data-id="${p.id}" onclick="handlePieceClick(event, '${p.id}')">
-            <div>
-              <div class="piece-header">
-                <span class="piece-cat">${escapeHtml(cat)}</span>
-              </div>
-              <h3 class="piece-title">${escapeHtml(title)}</h3>
-            </div>
-            <div class="piece-peek">${escapeHtml(p.text)}</div>
-            <div class="piece-hint">לקריאה מלאה &larr;</div>
-          </div>
-        `;
-      });
-      container.innerHTML = html;
-    }
-
-    window.handlePieceClick = function(event, id) {
-      const card = event.currentTarget;
-      const isMobile = window.innerWidth <= 768;
-
-      if (isMobile && !card.classList.contains('active-mobile')) {
-        document.querySelectorAll('.chocolat-piece').forEach(c => c.classList.remove('active-mobile'));
-        card.classList.add('active-mobile');
-        event.stopPropagation();
-      } else {
-        openModal(id);
-      }
-    };
-
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest('.chocolat-piece')) {
-        document.querySelectorAll('.chocolat-piece').forEach(c => c.classList.remove('active-mobile'));
-      }
-    });
-
-    window.openModal = function(id, options = {}) {
-      const piece = allPieces.find(p => p.id === id);
-      if (!piece) return;
-
-      activePieceId = piece.id;
-      if (options.focus !== undefined) {
-        isFocusMode = Boolean(options.focus);
-      }
-      document.body.classList.toggle('focus-mode', isFocusMode);
-
-      currentModalFontSize = 1.25;
-      const bodyEl = document.getElementById('modal-body');
-      bodyEl.style.fontSize = currentModalFontSize + 'rem';
-      bodyEl.textContent = piece.text || '';
-
-      document.getElementById('modal-controls').style.display = isFocusMode ? 'none' : 'flex';
-      document.getElementById('share-feedback').textContent = '';
-      document.getElementById('modal-title').textContent = piece.title || 'ללא כותרת';
-      document.getElementById('modal-cat').textContent = piece.category || 'יצירה';
-      document.getElementById('modal-overlay').classList.add('active');
-    };
-
-    window.copyTempLink = async function() {
-      if (!activePieceId) return;
-
-      const exp = Date.now() + TWELVE_HOURS_MS;
-      const url = new URL(window.location.href);
-      url.searchParams.set('piece', activePieceId);
-      url.searchParams.set('exp', String(exp));
-
-      const shareUrl = url.toString();
-      const feedbackEl = document.getElementById('share-feedback');
-
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(shareUrl);
-        } else {
-          const tempInput = document.createElement('input');
-          tempInput.value = shareUrl;
-          document.body.appendChild(tempInput);
-          tempInput.select();
-          document.execCommand('copy');
-          document.body.removeChild(tempInput);
-        }
-        feedbackEl.textContent = 'הקישור הועתק — תקף ל-12 שעות';
+        buildCategories();
+        renderIndexAndReader();
       } catch (err) {
         console.error(err);
-        feedbackEl.textContent = 'לא ניתן להעתיק אוטומטית: ' + shareUrl;
+        document.getElementById('index-list').innerHTML = `<li class="status-msg">שגיאה בטעינת הנתונים.</li>`;
       }
-    };
-
-    function closeModal() {
-      document.getElementById('modal-overlay').classList.remove('active');
-      document.getElementById('share-feedback').textContent = '';
     }
 
-    document.getElementById('reopen-piece-btn').addEventListener('click', () => {
-      if (!focusedPieceId) return;
-      const sharedParams = getSharedPieceParams();
-      if (sharedParams && Date.now() > sharedParams.exp) {
-        showExpiredNotice();
-        return;
-      }
-      openModal(focusedPieceId, { focus: true });
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      currentSearch = e.target.value.trim();
+      renderIndexAndReader();
     });
 
-    window.changeFontSize = function(direction) {
-      currentModalFontSize += direction * 0.12;
-      if (currentModalFontSize < 0.95) currentModalFontSize = 0.95;
-      if (currentModalFontSize > 2.0) currentModalFontSize = 2.0;
-      document.getElementById('modal-body').style.fontSize = currentModalFontSize + 'rem';
-    };
+    document.getElementById('prev-btn').addEventListener('click', () => stepPiece(-1));
+    document.getElementById('next-btn').addEventListener('click', () => stepPiece(1));
+    document.getElementById('share-btn').addEventListener('click', copyTempLink);
 
-    document.getElementById('close-modal').addEventListener('click', closeModal);
-
-    document.getElementById('modal-overlay').addEventListener('click', (e) => {
-      if (e.target.id === 'modal-overlay') {
-        closeModal();
-      }
+    document.getElementById('font-up-btn').addEventListener('click', () => {
+      fontSizeRem = Math.min(2.0, Number((fontSizeRem + 0.12).toFixed(2)));
+      document.getElementById('reader-body').style.fontSize = fontSizeRem + 'rem';
     });
 
-    loadLiteraryPieces();
+    document.getElementById('font-down-btn').addEventListener('click', () => {
+      fontSizeRem = Math.max(0.95, Number((fontSizeRem - 0.12).toFixed(2)));
+      document.getElementById('reader-body').style.fontSize = fontSizeRem + 'rem';
+    });
+
+    init();
   </script>
 </body>
 </html>
