@@ -166,6 +166,25 @@
       align-items: start;
     }
 
+    /* --- מצב תצוגת שיר בודד (קישור זמני) --- */
+    body.single-piece-mode .top-controls,
+    body.single-piece-mode .filter-bar,
+    body.single-piece-mode .index-panel,
+    body.single-piece-mode #prev-btn,
+    body.single-piece-mode #next-btn,
+    body.single-piece-mode #share-btn,
+    body.single-piece-mode #reader-position {
+      display: none;
+    }
+
+    body.single-piece-mode .page-wrap {
+      max-width: 780px;
+    }
+
+    body.single-piece-mode .book-layout {
+      grid-template-columns: 1fr;
+    }
+
     .index-panel {
       background: var(--paper);
       border: 1px solid var(--border);
@@ -343,7 +362,7 @@
     <header>
       <div class="brand">
         <h1>מילים</h1>
-        <p>אינדקס קריאה לפי קטגוריה</p>
+        <p id="brand-subtitle">אינדקס קריאה לפי קטגוריה</p>
       </div>
       <div class="top-controls">
         <input type="text" id="search-input" class="search-box" placeholder="חיפוש בכותרת או בטקסט...">
@@ -403,7 +422,17 @@
     let filterMode = { type: 'cat', value: 'all' };
     let currentSearch = '';
     let selectedId = null;
+    let isSinglePieceView = false;
     let fontSizeRem = 1.25;
+
+    function setSinglePieceMode(enabled) {
+      isSinglePieceView = enabled;
+      document.body.classList.toggle('single-piece-mode', enabled);
+      const subtitleEl = document.getElementById('brand-subtitle');
+      if (subtitleEl) {
+        subtitleEl.textContent = enabled ? 'קישור זמני לקטע בודד (12 שעות)' : 'אינדקס קריאה לפי קטגוריה';
+      }
+    }
 
     // מזהה שורת #תת-קטגוריה ומנקה אותה מהטקסט המוצג
     function extractSubcategoryAndCleanText(rawText) {
@@ -469,11 +498,18 @@
       bodyEl.textContent = piece._cleanText;
       bodyEl.style.fontSize = fontSizeRem + 'rem';
 
-      prevBtn.disabled = idx <= 0;
-      nextBtn.disabled = idx === -1 || idx >= currentPieces.length - 1;
+      prevBtn.disabled = isSinglePieceView || idx <= 0;
+      nextBtn.disabled = isSinglePieceView || idx === -1 || idx >= currentPieces.length - 1;
     }
 
     function renderIndexAndReader() {
+      if (isSinglePieceView) {
+        const sharedPiece = allPieces.find(p => p.id === selectedId);
+        currentPieces = sharedPiece ? [sharedPiece] : [];
+        renderReader(sharedPiece || null);
+        return;
+      }
+
       const listEl = document.getElementById('index-panel');
 
       currentPieces = allPieces.filter(p => {
@@ -606,6 +642,7 @@
     }
 
     function stepPiece(delta) {
+      if (isSinglePieceView) return;
       const idx = currentPieces.findIndex(p => p.id === selectedId);
       if (idx === -1) return;
       const nextIdx = idx + delta;
@@ -634,6 +671,7 @@
     async function init() {
       const shared = getSharedPieceParams();
       if (shared && Date.now() > shared.exp) {
+        setSinglePieceMode(true);
         renderReader({
           id: null,
           category: '',
@@ -641,9 +679,6 @@
           title: 'הקישור פג תוקף',
           _cleanText: 'הקישור הזמני לקטע זה אינו תקף עוד.'
         });
-        document.getElementById('prev-btn').disabled = true;
-        document.getElementById('next-btn').disabled = true;
-        document.getElementById('share-btn').disabled = true;
         return;
       }
 
@@ -668,8 +703,12 @@
 
         if (shared && allPieces.some(p => p.id === shared.pieceId)) {
           selectedId = shared.pieceId;
+          setSinglePieceMode(true);
+          renderIndexAndReader();
+          return;
         }
 
+        setSinglePieceMode(false);
         buildFilterBar();
         renderIndexAndReader();
       } catch (err) {
@@ -698,6 +737,7 @@
     });
 
     document.addEventListener('keydown', (e) => {
+      if (isSinglePieceView) return;
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
