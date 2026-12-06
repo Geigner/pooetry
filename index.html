@@ -333,6 +333,79 @@
       white-space: pre-wrap;
     }
 
+    .reader-media {
+      margin-top: 24px;
+    }
+
+    .reader-image {
+      display: block;
+      max-width: 100%;
+      max-height: 60vh;
+      width: auto;
+      height: auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.05);
+      cursor: zoom-in;
+      transition: transform 0.2s ease;
+    }
+
+    .reader-image:hover {
+      transform: scale(1.01);
+    }
+
+    .lightbox-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.82);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 500;
+      backdrop-filter: blur(4px);
+      padding: 20px;
+    }
+
+    .lightbox-overlay.show {
+      display: flex;
+    }
+
+    .lightbox-content {
+      position: relative;
+      max-width: 92vw;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .lightbox-img {
+      max-width: 100%;
+      max-height: 82vh;
+      border-radius: 10px;
+      object-fit: contain;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .lightbox-close {
+      position: absolute;
+      top: -42px;
+      left: 0;
+      background: #fff;
+      color: var(--text-main);
+      border: none;
+      border-radius: 50%;
+      width: 34px;
+      height: 34px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    }
+
     .status-msg {
       color: var(--text-muted);
       padding: 30px 10px;
@@ -395,7 +468,15 @@
         <div class="share-msg" id="share-msg"></div>
         <h2 class="reader-title" id="reader-title">טוען קטעים...</h2>
         <div class="reader-body" id="reader-body"></div>
+        <div class="reader-media" id="reader-media"></div>
       </main>
+    </div>
+  </div>
+
+  <div class="lightbox-overlay" id="lightbox-modal" onclick="closeLightbox()">
+    <div class="lightbox-content" onclick="event.stopPropagation()">
+      <button class="lightbox-close" type="button" onclick="closeLightbox()" aria-label="סגור תצוגת תמונה">✕</button>
+      <img id="lightbox-img-el" class="lightbox-img" src="" alt="תמונה מוגדלת">
     </div>
   </div>
 
@@ -424,6 +505,19 @@
     let selectedId = null;
     let isSinglePieceView = false;
     let fontSizeRem = 1.25;
+
+    window.openLightbox = function(url) {
+      const modal = document.getElementById('lightbox-modal');
+      const imgEl = document.getElementById('lightbox-img-el');
+      if (!modal || !imgEl || !url) return;
+      imgEl.src = url;
+      modal.classList.add('show');
+    };
+
+    window.closeLightbox = function() {
+      const modal = document.getElementById('lightbox-modal');
+      if (modal) modal.classList.remove('show');
+    };
 
     function setSinglePieceMode(enabled) {
       isSinglePieceView = enabled;
@@ -468,12 +562,14 @@
     function renderReader(piece) {
       const titleEl = document.getElementById('reader-title');
       const bodyEl = document.getElementById('reader-body');
+      const mediaEl = document.getElementById('reader-media');
       const catEl = document.getElementById('reader-cat');
       const posEl = document.getElementById('reader-position');
       const prevBtn = document.getElementById('prev-btn');
       const nextBtn = document.getElementById('next-btn');
 
       document.getElementById('share-msg').textContent = '';
+      mediaEl.innerHTML = '';
 
       if (!piece) {
         selectedId = null;
@@ -497,6 +593,17 @@
       titleEl.textContent = piece.title || 'ללא כותרת';
       bodyEl.textContent = piece._cleanText;
       bodyEl.style.fontSize = fontSizeRem + 'rem';
+
+      if (piece.imageUrl && !piece.isLocked) {
+        const img = document.createElement('img');
+        img.src = piece.imageUrl;
+        img.alt = piece.title || 'תמונה מצורפת לקטע';
+        img.className = 'reader-image';
+        img.loading = 'lazy';
+        img.title = 'לחץ להגדלה';
+        img.addEventListener('click', () => openLightbox(piece.imageUrl));
+        mediaEl.appendChild(img);
+      }
 
       prevBtn.disabled = isSinglePieceView || idx <= 0;
       nextBtn.disabled = isSinglePieceView || idx === -1 || idx >= currentPieces.length - 1;
@@ -737,6 +844,12 @@
     });
 
     document.addEventListener('keydown', (e) => {
+      const lightbox = document.getElementById('lightbox-modal');
+      if (e.key === 'Escape' && lightbox && lightbox.classList.contains('show')) {
+        closeLightbox();
+        return;
+      }
+
       if (isSinglePieceView) return;
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
