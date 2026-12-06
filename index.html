@@ -94,7 +94,6 @@
       border-color: var(--primary);
     }
 
-    /* --- שורת סינון: קטגוריות ראשיות + תתי קטגוריות --- */
     .filter-bar {
       display: flex;
       align-items: center;
@@ -158,7 +157,6 @@
       font-weight: 600;
     }
 
-    /* --- תצוגת ספר מפוצלת: אינדקס + דף קריאה --- */
     .book-layout {
       display: grid;
       grid-template-columns: 310px 1fr;
@@ -166,7 +164,6 @@
       align-items: start;
     }
 
-    /* --- מצב תצוגת שיר בודד (קישור זמני) --- */
     body.single-piece-mode .top-controls,
     body.single-piece-mode .filter-bar,
     body.single-piece-mode .index-panel,
@@ -335,12 +332,22 @@
 
     .reader-media {
       margin-top: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .reader-page-label {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      font-weight: 600;
     }
 
     .reader-image {
       display: block;
       max-width: 100%;
-      max-height: 60vh;
+      max-height: 65vh;
       width: auto;
       height: auto;
       border-radius: 12px;
@@ -506,6 +513,17 @@
     let isSinglePieceView = false;
     let fontSizeRem = 1.25;
 
+    function getPieceImages(piece) {
+      if (!piece) return [];
+      if (Array.isArray(piece.imageUrls) && piece.imageUrls.length > 0) {
+        return piece.imageUrls.filter(Boolean);
+      }
+      if (piece.imageUrl) {
+        return [piece.imageUrl];
+      }
+      return [];
+    }
+
     window.openLightbox = function(url) {
       const modal = document.getElementById('lightbox-modal');
       const imgEl = document.getElementById('lightbox-img-el');
@@ -528,7 +546,6 @@
       }
     }
 
-    // מזהה שורת #תת-קטגוריה ומנקה אותה מהטקסט המוצג
     function extractSubcategoryAndCleanText(rawText) {
       const text = rawText || '';
       const tagLineRegex = /(?:^|\r?\n)[ \t]*#([^\n\r#]+?)[ \t]*(?=\r?\n|$)/;
@@ -594,15 +611,30 @@
       bodyEl.textContent = piece._cleanText;
       bodyEl.style.fontSize = fontSizeRem + 'rem';
 
-      if (piece.imageUrl && !piece.isLocked) {
-        const img = document.createElement('img');
-        img.src = piece.imageUrl;
-        img.alt = piece.title || 'תמונה מצורפת לקטע';
-        img.className = 'reader-image';
-        img.loading = 'lazy';
-        img.title = 'לחץ להגדלה';
-        img.addEventListener('click', () => openLightbox(piece.imageUrl));
-        mediaEl.appendChild(img);
+      const images = getPieceImages(piece);
+      if (images.length > 0 && !piece.isLocked) {
+        images.forEach((url, pageIdx) => {
+          const wrapper = document.createElement('div');
+
+          if (piece.mediaType === 'pdf' && images.length > 1) {
+            const label = document.createElement('div');
+            label.className = 'reader-page-label';
+            label.textContent = `עמוד ${pageIdx + 1}`;
+            wrapper.appendChild(label);
+          }
+
+          const img = document.createElement('img');
+          img.src = url;
+          img.alt = piece.mediaType === 'pdf'
+            ? `${piece.title || 'מסמך PDF'} - עמוד ${pageIdx + 1}`
+            : (piece.title || 'תמונה מצורפת לקטע');
+          img.className = 'reader-image';
+          img.loading = 'lazy';
+          img.title = 'לחץ להגדלה';
+          img.addEventListener('click', () => openLightbox(url));
+          wrapper.appendChild(img);
+          mediaEl.appendChild(wrapper);
+        });
       }
 
       prevBtn.disabled = isSinglePieceView || idx <= 0;
