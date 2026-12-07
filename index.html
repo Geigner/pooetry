@@ -49,7 +49,6 @@
     .page-wrap {
       max-width: 1120px;
       margin: 0 auto;
-      transition: max-width 0.2s ease;
     }
 
     header {
@@ -415,16 +414,15 @@
       -webkit-user-select: none;
     }
 
-    /* במצב תפיסת מילים בטקסט חי, מאפשרים בחירת טקסט ומעבירים קליקים לקנבס רק במצבי ציור */
     .reader-canvas-stage.annotating.mode-word .annotation-draw-canvas {
       pointer-events: none;
     }
 
     .annotation-draw-canvas {
       position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
+      top: 0;
+      left: 0;
+      display: block;
       pointer-events: none;
       z-index: 10;
       touch-action: none;
@@ -445,7 +443,8 @@
 
     .sticky-note-layer {
       position: absolute;
-      inset: 0;
+      top: 0;
+      left: 0;
       pointer-events: none;
       z-index: 12;
     }
@@ -926,6 +925,14 @@
     const focusBoxEl = document.getElementById('focus-window-box');
     const focusHandleEl = document.getElementById('focus-resize-handle');
 
+    function getCanvasCoords(clientX, clientY) {
+      const rect = drawCanvas.getBoundingClientRect();
+      return {
+        x: clientX - rect.left,
+        y: clientY - rect.top
+      };
+    }
+
     function applyMediaScale() {
       document.documentElement.style.setProperty('--media-scale', String(mediaScale));
       requestAnimationFrame(syncCanvasSize);
@@ -1023,7 +1030,6 @@
         focusRect.x = focusRectStart.x + dx;
         focusRect.y = focusRectStart.y + dy;
       } else if (focusAction === 'resize') {
-        // הידית בפינה השמאלית-תחתונה (RTL)
         const nextW = focusRectStart.w - dx;
         if (nextW >= 120) {
           focusRect.x = focusRectStart.x + dx;
@@ -1041,7 +1047,7 @@
     function syncCanvasSize() {
       if (!stageEl || !drawCanvas) return;
       const width = stageEl.clientWidth;
-      const height = stageEl.scrollHeight || stageEl.clientHeight;
+      const height = Math.max(stageEl.scrollHeight, stageEl.clientHeight);
       if (width <= 0 || height <= 0) return;
 
       const dpr = window.devicePixelRatio || 1;
@@ -1060,6 +1066,13 @@
 
       redrawCanvas();
       updateFocusBlurLayout();
+    }
+
+    if (typeof ResizeObserver !== 'undefined' && stageEl) {
+      const stageResizeObserver = new ResizeObserver(() => {
+        syncCanvasSize();
+      });
+      stageResizeObserver.observe(stageEl);
     }
 
     function redrawCanvas() {
@@ -1125,11 +1138,11 @@
     function openLiveWordNoteComposer(range, rect) {
       closeNoteComposer();
 
-      const stageRect = stageEl.getBoundingClientRect();
+      const stageRect = drawCanvas.getBoundingClientRect();
       const rawX = rect.left - stageRect.left;
       const rawY = rect.bottom - stageRect.top + 6;
-      const maxX = Math.max(10, stageEl.clientWidth - 245);
-      const maxY = Math.max(10, (stageEl.scrollHeight || stageEl.clientHeight) - 52);
+      const maxX = Math.max(10, drawCanvas.clientWidth - 245);
+      const maxY = Math.max(10, drawCanvas.clientHeight - 52);
       const clampedX = Math.min(Math.max(8, rawX), maxX);
       const clampedY = Math.min(Math.max(8, rawY), maxY);
 
@@ -1272,20 +1285,20 @@
         item.addEventListener('pointerdown', (e) => {
           if (e.target === delBtn) return;
           e.stopPropagation();
-          const rect = stageEl.getBoundingClientRect();
+          const pt = getCanvasCoords(e.clientX, e.clientY);
           draggingNoteId = note.id;
           dragOffset = {
-            x: e.clientX - rect.left - note.x,
-            y: e.clientY - rect.top - note.y
+            x: pt.x - note.x,
+            y: pt.y - note.y
           };
           item.setPointerCapture(e.pointerId);
         });
 
         item.addEventListener('pointermove', (e) => {
           if (draggingNoteId !== note.id) return;
-          const rect = stageEl.getBoundingClientRect();
-          const newX = Math.max(0, Math.min(rect.width - 60, e.clientX - rect.left - dragOffset.x));
-          const newY = Math.max(0, Math.min(stageEl.scrollHeight - 28, e.clientY - rect.top - dragOffset.y));
+          const pt = getCanvasCoords(e.clientX, e.clientY);
+          const newX = Math.max(0, Math.min(drawCanvas.clientWidth - 60, pt.x - dragOffset.x));
+          const newY = Math.max(0, Math.min(drawCanvas.clientHeight - 28, pt.y - dragOffset.y));
           note.x = newX;
           note.y = newY;
           item.style.left = `${newX}px`;
@@ -1316,8 +1329,8 @@
     function openNoteComposer(x, y) {
       closeNoteComposer();
 
-      const maxX = Math.max(10, stageEl.clientWidth - 245);
-      const maxY = Math.max(10, (stageEl.scrollHeight || stageEl.clientHeight) - 52);
+      const maxX = Math.max(10, drawCanvas.clientWidth - 245);
+      const maxY = Math.max(10, drawCanvas.clientHeight - 52);
       const clampedX = Math.min(Math.max(8, x), maxX);
       const clampedY = Math.min(Math.max(8, y), maxY);
 
@@ -1437,9 +1450,8 @@
         applyToolClass();
       }
 
-      requestAnimationFrame(() => {
-        syncCanvasSize();
-      });
+      syncCanvasSize();
+      requestAnimationFrame(syncCanvasSize);
     }
 
     function applyToolClass() {
@@ -1453,14 +1465,14 @@
 
     function buildCompositeImageForElement(imgEl) {
       const imgRect = imgEl.getBoundingClientRect();
-      const stageRect = stageEl.getBoundingClientRect();
+      const canvasRect = drawCanvas.getBoundingClientRect();
 
       if (imgRect.width <= 0 || imgRect.height <= 0 || !imgEl.complete || imgEl.naturalWidth <= 0) {
         return imgEl.src;
       }
 
-      const relLeft = imgRect.left - stageRect.left;
-      const relTop = imgRect.top - stageRect.top;
+      const relLeft = imgRect.left - canvasRect.left;
+      const relTop = imgRect.top - canvasRect.top;
       const relRight = relLeft + imgRect.width;
       const relBottom = relTop + imgRect.height;
 
@@ -1492,8 +1504,8 @@
         ctx.drawImage(imgEl, 0, 0, outW, outH);
 
         if (drawCanvas.width > 0 && drawCanvas.height > 0) {
-          const scaleX = drawCanvas.width / stageRect.width;
-          const scaleY = drawCanvas.height / (stageEl.scrollHeight || stageRect.height);
+          const scaleX = drawCanvas.width / canvasRect.width;
+          const scaleY = drawCanvas.height / canvasRect.height;
           const sx = Math.max(0, Math.round(relLeft * scaleX));
           const sy = Math.max(0, Math.round(relTop * scaleY));
           const sw = Math.max(1, Math.round(imgRect.width * scaleX));
@@ -1535,8 +1547,8 @@
       const bodyText = document.getElementById('reader-body').textContent || '';
       const images = Array.from(stageEl.querySelectorAll('.reader-image'));
 
-      const width = Math.max(760, stageEl.clientWidth);
-      const height = Math.max(520, stageEl.scrollHeight || stageEl.clientHeight);
+      const width = Math.max(760, drawCanvas.clientWidth || stageEl.clientWidth);
+      const height = Math.max(520, drawCanvas.clientHeight || stageEl.scrollHeight);
       const exportCanvas = document.createElement('canvas');
       exportCanvas.width = width;
       exportCanvas.height = height;
@@ -1545,11 +1557,11 @@
       ctx.fillStyle = '#fcfbf9';
       ctx.fillRect(0, 0, width, height);
 
+      const canvasRect = drawCanvas.getBoundingClientRect();
       for (const imgEl of images) {
         const imgRect = imgEl.getBoundingClientRect();
-        const stageRect = stageEl.getBoundingClientRect();
-        const x = imgRect.left - stageRect.left;
-        const y = imgRect.top - stageRect.top;
+        const x = imgRect.left - canvasRect.left;
+        const y = imgRect.top - canvasRect.top;
         try {
           if (imgEl.complete && imgEl.naturalWidth > 0) {
             ctx.drawImage(imgEl, x, y, imgRect.width, imgRect.height);
@@ -1610,9 +1622,8 @@
 
     drawCanvas.addEventListener('pointerdown', (e) => {
       if (!isAnnotating || activeTool === 'word') return;
-      const rect = stageEl.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
+      syncCanvasSize();
+      const { x, y } = getCanvasCoords(e.clientX, e.clientY);
 
       if (activeTool === 'text') {
         e.preventDefault();
@@ -1636,9 +1647,7 @@
 
     drawCanvas.addEventListener('pointermove', (e) => {
       if (!isAnnotating || !isDrawingStroke || !currentStroke) return;
-      const rect = stageEl.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
+      const { x, y } = getCanvasCoords(e.clientX, e.clientY);
       currentStroke.points.push({ x, y });
       redrawCanvas();
     });
