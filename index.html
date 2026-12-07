@@ -49,6 +49,7 @@
     .page-wrap {
       max-width: 1120px;
       margin: 0 auto;
+      transition: max-width 0.2s ease;
     }
 
     header {
@@ -184,6 +185,28 @@
       grid-template-columns: 1fr;
     }
 
+    /* --- מצב מסך מלא ממוקד בזמן סימון --- */
+    body.annotation-focus-layout header,
+    body.annotation-focus-layout .filter-bar,
+    body.annotation-focus-layout .index-panel,
+    body.annotation-focus-layout #prev-btn,
+    body.annotation-focus-layout #next-btn,
+    body.annotation-focus-layout #share-btn {
+      display: none;
+    }
+
+    body.annotation-focus-layout {
+      padding-top: 20px;
+    }
+
+    body.annotation-focus-layout .page-wrap {
+      max-width: 960px;
+    }
+
+    body.annotation-focus-layout .book-layout {
+      grid-template-columns: 1fr;
+    }
+
     .index-panel {
       background: var(--paper);
       border: 1px solid var(--border);
@@ -313,7 +336,7 @@
       cursor: default;
     }
 
-    /* --- סרגל כלים זמני לסימון וכתיבה בזמן אמת --- */
+    /* --- סרגל כלים זמני לסימון, טשטוש ועבודה עם טקסט חי --- */
     .annotation-toolbar {
       display: none;
       align-items: center;
@@ -385,9 +408,16 @@
       position: relative;
     }
 
-    .reader-canvas-stage.annotating {
+    .reader-canvas-stage.annotating.mode-line,
+    .reader-canvas-stage.annotating.mode-marker,
+    .reader-canvas-stage.annotating.mode-text {
       user-select: none;
       -webkit-user-select: none;
+    }
+
+    /* במצב תפיסת מילים בטקסט חי, מאפשרים בחירת טקסט ומעבירים קליקים לקנבס רק במצבי ציור */
+    .reader-canvas-stage.annotating.mode-word .annotation-draw-canvas {
+      pointer-events: none;
     }
 
     .annotation-draw-canvas {
@@ -461,7 +491,7 @@
 
     .short-note-composer {
       position: absolute;
-      z-index: 20;
+      z-index: 30;
       pointer-events: auto;
       background: #fff;
       border: 1.5px solid var(--primary);
@@ -486,6 +516,126 @@
 
     .short-note-input:focus {
       border-color: var(--primary);
+    }
+
+    /* --- מילים / ביטויים שנתפסו בטקסט החי --- */
+    .live-word-mark {
+      position: relative;
+      display: inline;
+      background: rgba(71, 93, 113, 0.13);
+      border-bottom: 2px solid var(--primary);
+      border-radius: 4px;
+      padding: 0 3px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .live-word-mark:hover,
+    .live-word-mark.open {
+      background: rgba(71, 93, 113, 0.24);
+    }
+
+    .live-word-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--primary);
+      margin-right: 3px;
+      vertical-align: super;
+    }
+
+    .live-word-popover {
+      position: absolute;
+      bottom: calc(100% + 6px);
+      right: 0;
+      z-index: 25;
+      background: #fffdf5;
+      border: 1px solid #d6c57a;
+      border-radius: 8px;
+      padding: 5px 10px 5px 24px;
+      font-family: 'Assistant', sans-serif;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #222;
+      white-space: nowrap;
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+      display: none;
+      pointer-events: auto;
+    }
+
+    .live-word-mark:hover .live-word-popover,
+    .live-word-mark.open .live-word-popover,
+    .reader-canvas-stage.show-all-word-notes .live-word-popover {
+      display: block;
+    }
+
+    .live-word-remove {
+      position: absolute;
+      top: 4px;
+      left: 5px;
+      background: none;
+      border: none;
+      color: #888;
+      font-size: 0.72rem;
+      cursor: pointer;
+      padding: 1px 3px;
+    }
+
+    .live-word-remove:hover {
+      color: #b91c1c;
+    }
+
+    /* --- חלון טשטוש / מיקוד עדין --- */
+    .focus-blur-layer {
+      position: absolute;
+      inset: -6px;
+      pointer-events: none;
+      z-index: 15;
+      display: none;
+    }
+
+    .focus-blur-layer.active {
+      display: block;
+    }
+
+    .focus-mask-pane {
+      position: absolute;
+      background: rgba(247, 244, 239, 0.72);
+      backdrop-filter: blur(3.5px);
+      -webkit-backdrop-filter: blur(3.5px);
+      pointer-events: none;
+    }
+
+    .focus-window-box {
+      position: absolute;
+      border: 1.5px solid rgba(71, 93, 113, 0.65);
+      border-radius: 8px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
+      pointer-events: auto;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .focus-window-box:active {
+      cursor: grabbing;
+    }
+
+    .focus-resize-handle {
+      position: absolute;
+      bottom: -6px;
+      left: -6px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--primary);
+      border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      cursor: nwse-resize;
+      touch-action: none;
     }
 
     .share-msg {
@@ -657,7 +807,9 @@
             <span class="reader-position" id="reader-position"></span>
           </div>
           <div class="reader-actions">
-            <button class="action-btn" id="annotate-toggle-btn" type="button" title="סימון וכתיבה זמנית בזמן אמת">✏️ סימון</button>
+            <button class="action-btn" id="annotate-toggle-btn" type="button" title="מעבר למצב סימון ממוקד">✏️ סימון</button>
+            <button class="action-btn" id="focus-blur-btn" type="button" title="חלון מיקוד וטשטוש עדין של הסביבה">🔍 מיקוד</button>
+            <button class="action-btn" id="toggle-word-notes-btn" type="button" title="הצג או הסתר הערות שהוצמדו למילים בטקסט" style="display:none;">👁️ הערות</button>
             <button class="action-btn" id="prev-btn" type="button" title="הקודם (חץ למעלה)">הקודם</button>
             <button class="action-btn" id="next-btn" type="button" title="הבא (חץ למטה)">הבא</button>
             <button class="action-btn" id="font-up-btn" type="button" title="הגדל טקסט וסריקה">A+</button>
@@ -671,6 +823,7 @@
             <button class="tool-btn active" id="tool-line-btn" type="button" data-tool="line">✒️ קו / עיפרון</button>
             <button class="tool-btn" id="tool-marker-btn" type="button" data-tool="marker">🖍️ הדגשה</button>
             <button class="tool-btn" id="tool-text-btn" type="button" data-tool="text">💬 משפט קצר</button>
+            <button class="tool-btn" id="tool-word-btn" type="button" data-tool="word" title="סמן מילה או משפט בטקסט החי להצמדת הערה">🔖 תפוס מילה</button>
           </div>
 
           <div class="tool-group" aria-label="בחירת צבע סימון">
@@ -692,6 +845,17 @@
         <div class="reader-canvas-stage" id="reader-canvas-stage">
           <canvas class="annotation-draw-canvas" id="annotation-draw-canvas"></canvas>
           <div class="sticky-note-layer" id="sticky-note-layer"></div>
+
+          <div class="focus-blur-layer" id="focus-blur-layer">
+            <div class="focus-mask-pane" id="focus-pane-top"></div>
+            <div class="focus-mask-pane" id="focus-pane-bottom"></div>
+            <div class="focus-mask-pane" id="focus-pane-left"></div>
+            <div class="focus-mask-pane" id="focus-pane-right"></div>
+            <div class="focus-window-box" id="focus-window-box" title="גרור להזזה או משוך מהפינה לשינוי גודל">
+              <div class="focus-resize-handle" id="focus-resize-handle" title="שנה גודל חלון מיקוד"></div>
+            </div>
+          </div>
+
           <h2 class="reader-title" id="reader-title">טוען קטעים...</h2>
           <div class="reader-body" id="reader-body"></div>
           <div class="reader-media" id="reader-media"></div>
@@ -736,7 +900,7 @@
 
     // --- מצב שכבת הסימון הזמנית ---
     let isAnnotating = false;
-    let activeTool = 'line'; // 'line' | 'marker' | 'text'
+    let activeTool = 'line'; // 'line' | 'marker' | 'text' | 'word'
     let activeColor = '#b91c1c';
     let isDrawingStroke = false;
     let currentStroke = null;
@@ -745,16 +909,134 @@
     let shortNotes = [];
     let draggingNoteId = null;
     let dragOffset = { x: 0, y: 0 };
+    let showAllWordNotes = false;
+
+    // --- מצב חלון טשטוש / מיקוד עדין ---
+    let isFocusBlurActive = false;
+    let focusRect = { x: 16, y: 8, w: 460, h: 110 };
+    let focusAction = null; // 'drag' | 'resize'
+    let focusPointerStart = { x: 0, y: 0 };
+    let focusRectStart = { x: 0, y: 0, w: 0, h: 0 };
 
     const stageEl = document.getElementById('reader-canvas-stage');
     const drawCanvas = document.getElementById('annotation-draw-canvas');
     const drawCtx = drawCanvas.getContext('2d');
     const stickyLayerEl = document.getElementById('sticky-note-layer');
+    const focusLayerEl = document.getElementById('focus-blur-layer');
+    const focusBoxEl = document.getElementById('focus-window-box');
+    const focusHandleEl = document.getElementById('focus-resize-handle');
 
     function applyMediaScale() {
       document.documentElement.style.setProperty('--media-scale', String(mediaScale));
       requestAnimationFrame(syncCanvasSize);
     }
+
+    function updateFocusBlurLayout() {
+      if (!isFocusBlurActive || !stageEl) return;
+      const stageW = stageEl.clientWidth + 12;
+      const stageH = (stageEl.scrollHeight || stageEl.clientHeight) + 12;
+      if (stageW <= 20 || stageH <= 20) return;
+
+      const minW = 120;
+      const minH = 44;
+      focusRect.w = Math.max(minW, Math.min(stageW - 12, focusRect.w));
+      focusRect.h = Math.max(minH, Math.min(stageH - 12, focusRect.h));
+      focusRect.x = Math.max(0, Math.min(stageW - focusRect.w, focusRect.x));
+      focusRect.y = Math.max(0, Math.min(stageH - focusRect.h, focusRect.y));
+
+      const topPane = document.getElementById('focus-pane-top');
+      const bottomPane = document.getElementById('focus-pane-bottom');
+      const leftPane = document.getElementById('focus-pane-left');
+      const rightPane = document.getElementById('focus-pane-right');
+
+      topPane.style.left = '0px';
+      topPane.style.top = '0px';
+      topPane.style.width = `${stageW}px`;
+      topPane.style.height = `${focusRect.y}px`;
+
+      const bottomTop = focusRect.y + focusRect.h;
+      bottomPane.style.left = '0px';
+      bottomPane.style.top = `${bottomTop}px`;
+      bottomPane.style.width = `${stageW}px`;
+      bottomPane.style.height = `${Math.max(0, stageH - bottomTop)}px`;
+
+      leftPane.style.left = '0px';
+      leftPane.style.top = `${focusRect.y}px`;
+      leftPane.style.width = `${focusRect.x}px`;
+      leftPane.style.height = `${focusRect.h}px`;
+
+      const rightLeft = focusRect.x + focusRect.w;
+      rightPane.style.left = `${rightLeft}px`;
+      rightPane.style.top = `${focusRect.y}px`;
+      rightPane.style.width = `${Math.max(0, stageW - rightLeft)}px`;
+      rightPane.style.height = `${focusRect.h}px`;
+
+      focusBoxEl.style.left = `${focusRect.x}px`;
+      focusBoxEl.style.top = `${focusRect.y}px`;
+      focusBoxEl.style.width = `${focusRect.w}px`;
+      focusBoxEl.style.height = `${focusRect.h}px`;
+    }
+
+    function setFocusBlurMode(enabled) {
+      isFocusBlurActive = enabled;
+      const btn = document.getElementById('focus-blur-btn');
+      btn.classList.toggle('active', enabled);
+      focusLayerEl.classList.toggle('active', enabled);
+
+      if (enabled) {
+        const availableW = Math.max(240, stageEl.clientWidth - 24);
+        focusRect = {
+          x: 12,
+          y: 6,
+          w: availableW,
+          h: 115
+        };
+        updateFocusBlurLayout();
+      } else {
+        focusAction = null;
+      }
+    }
+
+    focusBoxEl.addEventListener('pointerdown', (e) => {
+      if (e.target === focusHandleEl) return;
+      e.stopPropagation();
+      focusAction = 'drag';
+      focusPointerStart = { x: e.clientX, y: e.clientY };
+      focusRectStart = { ...focusRect };
+      focusBoxEl.setPointerCapture(e.pointerId);
+    });
+
+    focusHandleEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      focusAction = 'resize';
+      focusPointerStart = { x: e.clientX, y: e.clientY };
+      focusRectStart = { ...focusRect };
+      focusHandleEl.setPointerCapture(e.pointerId);
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!focusAction || !isFocusBlurActive) return;
+      const dx = e.clientX - focusPointerStart.x;
+      const dy = e.clientY - focusPointerStart.y;
+
+      if (focusAction === 'drag') {
+        focusRect.x = focusRectStart.x + dx;
+        focusRect.y = focusRectStart.y + dy;
+      } else if (focusAction === 'resize') {
+        // הידית בפינה השמאלית-תחתונה (RTL)
+        const nextW = focusRectStart.w - dx;
+        if (nextW >= 120) {
+          focusRect.x = focusRectStart.x + dx;
+          focusRect.w = nextW;
+        }
+        focusRect.h = focusRectStart.h + dy;
+      }
+      updateFocusBlurLayout();
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (focusAction) focusAction = null;
+    });
 
     function syncCanvasSize() {
       if (!stageEl || !drawCanvas) return;
@@ -777,6 +1059,7 @@
       stickyLayerEl.style.height = `${height}px`;
 
       redrawCanvas();
+      updateFocusBlurLayout();
     }
 
     function redrawCanvas() {
@@ -816,6 +1099,148 @@
 
       drawCtx.restore();
     }
+
+    function updateWordNotesToggleButton() {
+      const btn = document.getElementById('toggle-word-notes-btn');
+      const hasWordMarks = document.querySelectorAll('#reader-body .live-word-mark').length > 0;
+      btn.style.display = hasWordMarks ? 'inline-block' : 'none';
+      btn.classList.toggle('active', showAllWordNotes && hasWordMarks);
+      stageEl.classList.toggle('show-all-word-notes', showAllWordNotes && hasWordMarks);
+    }
+
+    function unwrapWordMark(markEl) {
+      if (!markEl || !markEl.parentNode) return;
+      const popover = markEl.querySelector('.live-word-popover');
+      if (popover) popover.remove();
+      const dot = markEl.querySelector('.live-word-dot');
+      if (dot) dot.remove();
+
+      const textNode = document.createTextNode(markEl.textContent || '');
+      markEl.parentNode.replaceChild(textNode, markEl);
+      document.getElementById('reader-body').normalize();
+      updateWordNotesToggleButton();
+      syncCanvasSize();
+    }
+
+    function openLiveWordNoteComposer(range, rect) {
+      closeNoteComposer();
+
+      const stageRect = stageEl.getBoundingClientRect();
+      const rawX = rect.left - stageRect.left;
+      const rawY = rect.bottom - stageRect.top + 6;
+      const maxX = Math.max(10, stageEl.clientWidth - 245);
+      const maxY = Math.max(10, (stageEl.scrollHeight || stageEl.clientHeight) - 52);
+      const clampedX = Math.min(Math.max(8, rawX), maxX);
+      const clampedY = Math.min(Math.max(8, rawY), maxY);
+
+      const box = document.createElement('div');
+      box.className = 'short-note-composer';
+      box.style.left = `${clampedX}px`;
+      box.style.top = `${clampedY}px`;
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'short-note-input';
+      input.placeholder = 'הערה קצרה למילה...';
+      input.maxLength = 90;
+
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'tool-btn active';
+      addBtn.textContent = 'הצמד';
+
+      const commitWordMark = () => {
+        const val = input.value.trim();
+        closeNoteComposer();
+        window.getSelection()?.removeAllRanges();
+        if (!val) return;
+
+        try {
+          const mark = document.createElement('span');
+          mark.className = 'live-word-mark';
+          mark.style.borderBottomColor = activeColor;
+
+          const extracted = range.extractContents();
+          mark.appendChild(extracted);
+
+          const dot = document.createElement('span');
+          dot.className = 'live-word-dot';
+          dot.style.background = activeColor;
+          mark.appendChild(dot);
+
+          const popover = document.createElement('span');
+          popover.className = 'live-word-popover';
+          popover.style.borderColor = activeColor;
+          popover.textContent = val;
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'live-word-remove';
+          delBtn.title = 'הסר סימון ממילה';
+          delBtn.textContent = '✕';
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            annotationHistory = annotationHistory.filter(h => !(h.kind === 'word' && h.markEl === mark));
+            unwrapWordMark(mark);
+          });
+
+          popover.appendChild(delBtn);
+          mark.appendChild(popover);
+
+          mark.addEventListener('click', (e) => {
+            if (e.target === delBtn) return;
+            e.stopPropagation();
+            mark.classList.toggle('open');
+          });
+
+          range.insertNode(mark);
+          annotationHistory.push({ kind: 'word', markEl: mark });
+          updateWordNotesToggleButton();
+          syncCanvasSize();
+        } catch {
+          document.getElementById('share-msg').textContent = 'בחר מילה או רצף באותה שורה';
+        }
+      };
+
+      addBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        commitWordMark();
+      });
+
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commitWordMark();
+        } else if (e.key === 'Escape') {
+          e.stopPropagation();
+          closeNoteComposer();
+        }
+      });
+
+      box.addEventListener('pointerdown', (e) => e.stopPropagation());
+      box.appendChild(input);
+      box.appendChild(addBtn);
+      stickyLayerEl.appendChild(box);
+      setTimeout(() => input.focus(), 0);
+    }
+
+    document.getElementById('reader-body').addEventListener('mouseup', () => {
+      if (!isAnnotating || activeTool !== 'word') return;
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
+
+      const text = sel.toString().trim();
+      if (!text) return;
+
+      const range = sel.getRangeAt(0);
+      const bodyEl = document.getElementById('reader-body');
+      if (!bodyEl.contains(range.commonAncestorContainer)) return;
+
+      const rect = range.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      openLiveWordNoteComposer(range.cloneRange(), rect);
+    });
 
     function renderShortNotes() {
       stickyLayerEl.querySelectorAll('.short-note-item').forEach(el => el.remove());
@@ -958,7 +1383,14 @@
       isDrawingStroke = false;
       currentStroke = null;
       draggingNoteId = null;
+      showAllWordNotes = false;
       closeNoteComposer();
+
+      document.querySelectorAll('#reader-body .live-word-mark').forEach(mark => {
+        unwrapWordMark(mark);
+      });
+      updateWordNotesToggleButton();
+
       redrawCanvas();
       renderShortNotes();
       if (showNotice) {
@@ -977,6 +1409,8 @@
       } else if (last.kind === 'note') {
         shortNotes = shortNotes.filter(n => n.id !== last.noteId);
         renderShortNotes();
+      } else if (last.kind === 'word' && last.markEl) {
+        unwrapWordMark(last.markEl);
       }
     }
 
@@ -989,20 +1423,27 @@
       toolbar.classList.toggle('active', enabled);
       stageEl.classList.toggle('annotating', enabled);
 
+      if (!isSinglePieceView) {
+        document.body.classList.toggle('annotation-focus-layout', enabled);
+      }
+
       if (!enabled) {
         isDrawingStroke = false;
         currentStroke = null;
         draggingNoteId = null;
         closeNoteComposer();
-        stageEl.classList.remove('mode-line', 'mode-marker', 'mode-text');
+        stageEl.classList.remove('mode-line', 'mode-marker', 'mode-text', 'mode-word');
       } else {
         applyToolClass();
-        syncCanvasSize();
       }
+
+      requestAnimationFrame(() => {
+        syncCanvasSize();
+      });
     }
 
     function applyToolClass() {
-      stageEl.classList.remove('mode-line', 'mode-marker', 'mode-text');
+      stageEl.classList.remove('mode-line', 'mode-marker', 'mode-text', 'mode-word');
       stageEl.classList.add(`mode-${activeTool}`);
 
       document.querySelectorAll('#annotation-toolbar .tool-btn[data-tool]').forEach(btn => {
@@ -1168,7 +1609,7 @@
     }
 
     drawCanvas.addEventListener('pointerdown', (e) => {
-      if (!isAnnotating) return;
+      if (!isAnnotating || activeTool === 'word') return;
       const rect = stageEl.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
@@ -1568,6 +2009,15 @@
       setAnnotationMode(!isAnnotating);
     });
 
+    document.getElementById('focus-blur-btn').addEventListener('click', () => {
+      setFocusBlurMode(!isFocusBlurActive);
+    });
+
+    document.getElementById('toggle-word-notes-btn').addEventListener('click', () => {
+      showAllWordNotes = !showAllWordNotes;
+      updateWordNotesToggleButton();
+    });
+
     document.querySelectorAll('#annotation-toolbar .tool-btn[data-tool]').forEach(btn => {
       btn.addEventListener('click', () => {
         activeTool = btn.dataset.tool;
@@ -1615,9 +2065,23 @@
 
     document.addEventListener('keydown', (e) => {
       const lightbox = document.getElementById('lightbox-modal');
-      if (e.key === 'Escape' && lightbox && lightbox.classList.contains('show')) {
-        closeLightbox();
-        return;
+      if (e.key === 'Escape') {
+        if (lightbox && lightbox.classList.contains('show')) {
+          closeLightbox();
+          return;
+        }
+        if (stickyLayerEl.querySelector('.short-note-composer')) {
+          closeNoteComposer();
+          return;
+        }
+        if (isFocusBlurActive) {
+          setFocusBlurMode(false);
+          return;
+        }
+        if (isAnnotating) {
+          setAnnotationMode(false);
+          return;
+        }
       }
 
       if (isSinglePieceView) return;
